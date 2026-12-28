@@ -72,6 +72,7 @@ sum:istio.mesh.request.count{reporter:source,destination_workload:paymentservice
 | `grpc_response_status` | 意味 |
 |---|---|
 | `0` | 成功 |
+| `3` | 入力の誤り (INVALID_ARGUMENT)。カードの拒否など。SLOの失敗には数えない |
 | `4` | 時間切れ (DEADLINE_EXCEEDED) |
 | `14` | 接続できない (UNAVAILABLE) |
 | その他 | Application Errorなど。Logsで内容を確認する |
