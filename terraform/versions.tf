@@ -26,6 +26,10 @@ terraform {
       source  = "cloudflare/cloudflare"
       version = "~> 5.24"
     }
+    datadog = {
+      source  = "DataDog/datadog"
+      version = "~> 4.0"
+    }
     random = {
       source = "hashicorp/random"
     }

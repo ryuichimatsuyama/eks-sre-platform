@@ -3310,6 +3310,12 @@ variable "datadog_app_key" {
   sensitive   = true
 }
 
+variable "datadog_pagerduty_service_name" {
+  description = "PagerDuty service name registered in Datadog. Must match page_notification (@pagerduty-<name>) in terraform/datadog"
+  type        = string
+  default     = "online-boutique"
+}
+
 variable "app_namespace" {
   description = "Namespace of the Online Boutique application"
   type        = string

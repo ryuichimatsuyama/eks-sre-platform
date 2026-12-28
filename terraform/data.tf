@@ -58,6 +58,10 @@ data "pagerduty_user" "me" {
   email = var.pagerduty_user_email
 }
 
+data "pagerduty_vendor" "datadog" {
+  name = "Datadog"
+}
+
 data "cloudflare_zones" "this" {
   name = var.domain
 

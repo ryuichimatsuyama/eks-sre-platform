@@ -234,6 +234,19 @@ resource "pagerduty_service_integration" "alertmanager" {
   type    = var.integration_type
 }
 
+resource "pagerduty_service_integration" "datadog" {
+  name    = data.pagerduty_vendor.datadog.name
+  service = pagerduty_service.sre_portfolio.id
+  vendor  = data.pagerduty_vendor.datadog.id
+}
+
+# Datadogの通知先 @pagerduty-<service_name> を登録する。
+# PagerDutyのサービスを作り直してキーが変わっても、同じapplyで更新される
+resource "datadog_integration_pagerduty_service_object" "online_boutique" {
+  service_name = var.datadog_pagerduty_service_name
+  service_key  = pagerduty_service_integration.datadog.integration_key
+}
+
 resource "kubernetes_secret_v1" "alertmanager" {
   for_each = local.alertmanager_secrets
 

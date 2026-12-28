@@ -50,6 +50,12 @@ provider "pagerduty" {}
 
 provider "cloudflare" {}
 
+provider "datadog" {
+  api_url = "https://api.ap1.datadoghq.com"
+  api_key = var.datadog_api_key
+  app_key = var.datadog_app_key
+}
+
 provider "github" {
   owner = var.github_owner
 }
