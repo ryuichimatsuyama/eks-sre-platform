@@ -1,0 +1,40 @@
+# 目的: Fast Burn Alert → PagerDuty → Runbook → 復旧確認 の流れを検証する
+# 影響: 実行中の5分間は決済が失敗し、Checkoutが完了しない
+# 中止: kubectl delete -f chaos/paymentservice-network-delay.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: checkoutservice-to-paymentservice-delay
+  namespace: chaos-mesh
+
+spec:
+  action: delay
+
+  # Chaosを仕掛ける側
+  mode: all
+  selector:
+    namespaces:
+      - microservices-demo
+    labelSelectors:
+      app: checkoutservice
+
+  # checkoutservice → paymentservice の通信だけ
+  direction: to
+
+  # allなら全Podが対象になり、確実にSLOへ影響する。
+  # oneにすると、IstioのRetryとOutlier Detectionで影響を抑えられるかの検証になる
+  target:
+    mode: all
+    selector:
+      namespaces:
+        - microservices-demo
+      labelSelectors:
+        app: paymentservice
+
+  # Istioのtimeout (1回200ms、全体1s) を超える遅延
+  delay:
+    latency: "1s"
+    correlation: "100"
+    jitter: "0ms"
+
+  duration: "300s"

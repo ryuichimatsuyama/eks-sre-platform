@@ -57,19 +57,24 @@ Error Budgetが急速に消費されている場合は、
 
 ## 2. Requestの状態を確認
 
-Metrics Explorerで以下を確認します。
+**Metrics → Explorer** を開きます。
 
-Request Rate:
-
-```text
-sum:istio.mesh.request.count{reporter:source,destination_workload:paymentservice,request_protocol:grpc,kube_namespace:microservices-demo}.as_rate()
-```
-
-gRPC Error (Request Rateとの比がError Ratio):
+1. 指標の行の右端にある `</>` を押す
+2. 中身を消して次のクエリを貼り付け、Enterを押す
+3. 期間を Past 1 Hour、Displayを Bars にする
 
 ```text
-sum:istio.mesh.request.count{reporter:source,destination_workload:paymentservice,request_protocol:grpc,kube_namespace:microservices-demo,!grpc_response_status:0}.as_rate()
+sum:istio.mesh.request.count{reporter:source,destination_workload:paymentservice,request_protocol:grpc,kube_namespace:microservices-demo} by {grpc_response_status}.as_count()
 ```
+
+結果コードごとの件数が表示されます。
+
+| `grpc_response_status` | 意味 |
+|---|---|
+| `0` | 成功 |
+| `4` | 時間切れ (DEADLINE_EXCEEDED) |
+| `14` | 接続できない (UNAVAILABLE) |
+| その他 | Application Errorなど。Logsで内容を確認する |
 
 Latencyは `paymentservice latency SLO` で、500msを超えたRequestの割合を確認します。
 
@@ -111,15 +116,29 @@ Dependency障害としてRedis側を優先して調査します。
 
 ## 5. Traceを確認
 
-Metricsだけで原因を特定できない場合は、
-DatadogのTrace Explorerで `service:paymentservice` のAlert発生時刻付近を確認します。
+**APM → Traces** を開き、次で検索します (Health Checkを除外)。
 
-- `PaymentService/Charge` のStatusとDuration
-- Upstream / DownstreamのどのSpanでErrorが発生しているか
-- Trace ID
+```text
+service:paymentservice -resource_name:*Health*
+```
 
-`checkoutservice` 側だけがErrorで `paymentservice` 側が正常な場合は、
-サービス間の通信経路を疑います。
+1. Alert発生時刻付近の `Charge hipstershop.PaymentService` の行をクリックする
+2. **Waterfall** タブを開く
+3. `checkoutservice` の `PaymentService/Charge` (呼び出し側) と、その下の `paymentservice` の `Charge` (受け側) を比べる
+
+| 呼び出し側 | 受け側 | 疑う対象 |
+|---|---|---|
+| Error | 正常で速い (数ms) | サービス間の通信経路。受け側の開始が遅れていないかも見る |
+| Error | Error、または遅い | paymentservice自体、またはRedis |
+| Error | Spanがない | 接続できていない。PodとIstioを確認する |
+
+受け側だけを見ると正常に見えることがあります。必ず呼び出し側と比べてください。
+
+呼び出し側のErrorだけを探す場合:
+
+```text
+service:checkoutservice status:error
+```
 
 ---
 
