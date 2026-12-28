@@ -93,31 +93,18 @@ flowchart TB
 
     APP["Online Boutique<br/>11 Microservices"]
 
-    PROM["Prometheus / Sloth<br/>SLI / SLO / Burn Rate"]
-    LOKI["Loki / Promtail<br/>Logs"]
-    OTEL["OpenTelemetry<br/>Telemetry"]
-    JAEGER["Jaeger<br/>Distributed Tracing"]
-    GRAFANA["Grafana<br/>Metrics / Logs / Traces"]
-
-    ALERT["Alertmanager<br/>Alert Routing"]
+    OTEL["OpenTelemetry Collector<br/>Traces / App Metrics"]
+    AGENT["Datadog Agent<br/>Istio Metrics / Logs / HTTP Check"]
+    DD["Datadog<br/>SLO / Burn Rate / APM / Logs"]
     PD["PagerDuty<br/>Incident Management"]
 
-    ROLLOUTS["Argo Rollouts<br/>Canary Analysis"]
+    APP -->|OTLP| OTEL
+    APP -->|Istio Metrics / Logs| AGENT
 
-    APP -->|Metrics| PROM
-    APP -->|Logs| LOKI
-    APP -->|Telemetry| OTEL
+    OTEL --> DD
+    AGENT --> DD
 
-    PROM -->|Metrics| GRAFANA
-    LOKI -->|Logs| GRAFANA
-
-    OTEL -->|Traces| JAEGER
-    JAEGER -->|Traces| GRAFANA
-
-    PROM -->|SLO / Burn Rate| ROLLOUTS
-
-    PROM -->|SLO Alerts| ALERT
-    ALERT -->|Page| PD
+    DD -->|Fast Burn / Endpoint Down| PD
 ```
 
 ---
@@ -134,16 +121,22 @@ flowchart TB
 | **Renovate** | Artifact Promotion | 新しいRelease Imageを検出し、各Microserviceを同一Release Tagへ更新するPromotion PRを作成 |
 | **Argo CD** | GitOps | GitをSource of TruthとしてKubernetes Desired Stateを継続的にReconcileし、Configuration Driftを検出・修正 |
 | **ApplicationSet** | PR Environments | Application PR / Renovate PRごとにPR Environmentを生成し、各PRのrevisionをデプロイ |
-| **Argo Rollouts** | Progressive Delivery | Canaryを`20% → 50% → 100%`で段階的にRelease。Prometheus MetricsをAnalysisRunで評価し、基準未達時にRolloutをAbort |
+| **Argo Rollouts** | Progressive Delivery | Canaryを`20% → 50% → 100%`で段階的にRelease。DatadogのMetricsをAnalysisRunで評価し、基準未達時にRolloutをAbort |
 | **Istio** | Service Mesh | カナリアリリースのトラフィック分割 / メトリクス収集 |
-| **Prometheus** | Metrics | Metricsを収集し、Slothが生成したRecording / Alert Rulesを評価 |
-| **Sloth** | SLO | Availability SLO `99.9%`を定義し、SLI / Error Budget / Multi-window Burn Rate用のPrometheus Rulesを生成 |
-| **Grafana** | Visualization | PrometheusのMetrics / SLO、LokiのLogs、JaegerのTracesをDashboardで可視化 |
-| **Loki / Promtail** | Logging | Kubernetes WorkloadのLogsを収集・保存 |
-| **OpenTelemetry** | Telemetry | Application Telemetryを収集し、TraceをJaegerへ転送 |
-| **Jaeger** | Distributed Tracing | Microservices間のRequest Flowを追跡し、Latency / Errorの発生箇所を調査 |
-| **Alertmanager** | Alert Routing | Slothが生成したSLOアラートのうち、`sloth_severity="page"`をPagerDutyへルーティング |
-| **PagerDuty** | Incident Management | `sloth_severity="page"`のSLOアラートをインシデント化し、オンコール担当者へ通知 |
+| **Datadog Agent** | Metrics / Logs | Istio sidecarのRequest MetricsとContainer Logsを収集。公開URLをHTTP Checkで監視 |
+| **Datadog SLO / Monitor** | SLO | Terraform(`terraform/datadog`)でAvailability `99.9%` / Latency `99% < 500ms`のSLOとMulti-window Burn Rate Alertを定義 |
+| **OpenTelemetry Collector** | Telemetry | Application TelemetryをDatadogへ転送 |
+| **PagerDuty** | Incident Management | Fast Burnと外形監視のアラートをインシデント化し、オンコール担当者へ通知 |
 | **Trivy** | Security | CIでContainer Imageの脆弱性Scanを実行 |
 | **Cloudflare Tunnel** | External Access | EKS内の`cloudflared`からCloudflareへOutbound Tunnelを確立し、Applicationを公開 |
 | **Cloudflare WAF / Rate Limiting** | Edge Security | External RequestをEdgeで検査し、不正Requestや過剰Requestを制御 |
+
+
+---
+
+## Datadogのセットアップ
+
+1. `terraform/`の適用前に、環境変数`TF_VAR_datadog_api_key`と`TF_VAR_datadog_app_key`へDatadogのAPI KeyとApplication Keyを設定する。Agent、Collector、Canary分析用のSecretが作成される
+2. DatadogのPagerDuty Integrationに、Service名`online-boutique`を登録する。未登録の場合、アラートは発火しても通知されない
+3. `DD_API_KEY`と`DD_APP_KEY`を設定し、`terraform/datadog/`を適用する
+4. Slow Burnも通知する場合は、`ticket_notification`にSlackなどの宛先を設定する

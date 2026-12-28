@@ -5,18 +5,18 @@
 このRunbookは、`paymentservice` の Availability SLO に対する
 Error Budget Burn Rate Alert が発生した際の調査・復旧手順です。
 
-一次調査はGrafanaを使用し、Metrics・Traces・Logsを相関させて原因を切り分けます。
+一次調査はDatadogを使用し、Metrics・Traces・Logsを相関させて原因を切り分けます。
 
 ---
 
 ## 対象アラート
 
-- Alert: `PaymentserviceAvailability`
+- Alert: `Online Boutique - Paymentservice Availability Fast Burn` / `Slow Burn`
 - Service: `paymentservice`
 - SLO: `availability`
 - Protocol: gRPC
-- Page通知: PagerDuty
-- Ticket通知: Slack
+- Page通知: PagerDuty (Fast Burn)
+- Ticket通知: Terraform変数`ticket_notification`の宛先 (Slow Burn)
 
 ---
 
@@ -39,81 +39,39 @@ redis-payment
 
 # 調査手順
 
-## 1. Grafana SLO Dashboardを確認
+## 1. SLOを確認
 
 PagerDuty IncidentからRunbookを開き、
-Grafanaの `Online Boutique SLO` Dashboardを確認します。
-
-Service:
-
-```text
-paymentservice
-```
-
-Dashboard:
-
-```text
-<GRAFANA_BASE_URL>/d/47085a4c-f58b-41c5-8bf5-556ec126baab/online-boutique-slo?var-service=paymentservice
-```
+Datadogの Service Level Objectives で `paymentservice availability SLO` を確認します。
 
 最初に以下を確認します。
 
-- Availability
+- Status (Availability)
 - Error Budget Remaining
 - Burn Rate
-
-Error Budget Remaining:
-
-```promql
-slo:period_error_budget_remaining:ratio{
-  sloth_service="paymentservice",
-  sloth_slo="availability"
-}
-```
 
 Error Budgetが急速に消費されている場合は、
 ユーザー影響が継続している可能性があります。
 
 ---
 
-## 2. Investigationを確認
+## 2. Requestの状態を確認
 
-Grafana Dashboardの `Investigation` Rowを確認します。
+Metrics Explorerで以下を確認します。
 
-確認項目:
+Request Rate:
 
-- Request Rate
-- gRPC Error Ratio
-- p95 Latency
-
-### Request Rate
-
-Alert発生時刻付近でリクエスト量が急増・急減していないか確認します。
-
-### gRPC Error Ratio
-
-gRPCエラー率が上昇していないか確認します。
-
-参考PromQL:
-
-```promql
-sum(rate(istio_requests_total{
-  reporter="source",
-  destination_workload="paymentservice",
-  request_protocol="grpc",
-  grpc_response_status!="0"
-}[5m]))
-/
-sum(rate(istio_requests_total{
-  reporter="source",
-  destination_workload="paymentservice",
-  request_protocol="grpc"
-}[5m]))
+```text
+sum:istio.mesh.request.count{reporter:source,destination_workload:paymentservice,request_protocol:grpc,kube_namespace:microservices-demo}.as_rate()
 ```
 
-### p95 Latency
+gRPC Error (Request Rateとの比がError Ratio):
 
-Alert発生時刻付近でレイテンシが悪化していないか確認します。
+```text
+sum:istio.mesh.request.count{reporter:source,destination_workload:paymentservice,request_protocol:grpc,kube_namespace:microservices-demo,!grpc_response_status:0}.as_rate()
+```
+
+Latencyは `paymentservice latency SLO` で、500msを超えたRequestの割合を確認します。
 
 ### 切り分けの目安
 
@@ -129,84 +87,22 @@ Alert発生時刻付近でレイテンシが悪化していないか確認しま
 
 ## 3. Workload Healthを確認
 
-Grafana Dashboardの `Workload Health` Rowを確認します。
+DatadogのKubernetes Explorerで、Namespace `microservices-demo` の `paymentservice` を確認します。
 
-確認項目:
+- Podが全てReadyか
+- Alert発生時刻付近でRestartしていないか (Crash、OOM、Probe Failure)
+- CPU / Memory Usageが急増していないか
 
-- Ready Replicas
-- Pod Restarts (1h)
-- CPU Usage
-- Memory Usage
-
-### Ready Replicas
-
-正常:
-
-```text
-100%
-```
-
-100%未満の場合は、`paymentservice` Workloadの異常を疑います。
-
-### Pod Restarts (1h)
-
-正常:
-
-```text
-0
-```
-
-Alert発生時刻付近でRestartが発生している場合は、
-Application Crash、OOM、Probe Failureなどの可能性があります。
-
-### CPU Usage
-
-Alert発生時刻付近でCPU Usageが急増していないか確認します。
-
-### Memory Usage
-
-Alert発生時刻付近でMemory Usageが急増または継続的に増加していないか確認します。
-
-Workload Healthに異常がある場合は、
-`paymentservice` 自体の問題を優先して調査します。
+異常がある場合は、`paymentservice` 自体の問題を優先して調査します。
 
 ---
 
 ## 4. Dependency Healthを確認
 
-Grafana Dashboardの `Dependency Health` Rowを確認します。
+同じ画面で、依存先の `redis-payment` を確認します。
 
-`paymentservice` の依存先:
-
-```text
-redis-payment
-```
-
-確認項目:
-
-- Redis Ready
-- Redis Restarts (1h)
-
-### Redis Ready
-
-正常:
-
-```text
-100%
-```
-
-100%未満の場合は、`redis-payment` の障害を疑います。
-
-### Redis Restarts (1h)
-
-正常:
-
-```text
-0
-```
-
-Restartが発生している場合は、
-PagerDuty Alert発生時刻との相関を確認します。
+- PodがReadyか
+- Alert発生時刻付近でRestartしていないか
 
 `paymentservice` が正常で `redis-payment` に異常がある場合は、
 Dependency障害としてRedis側を優先して調査します。
@@ -215,52 +111,28 @@ Dependency障害としてRedis側を優先して調査します。
 
 ## 5. Traceを確認
 
-Metricsだけで原因を特定できない場合はTraceを確認します。
+Metricsだけで原因を特定できない場合は、
+DatadogのTrace Explorerで `service:paymentservice` のAlert発生時刻付近を確認します。
 
-GrafanaからAlert発生時刻付近のTraceを調査します。
-
-主な確認項目:
-
-- `PaymentService/Charge`
-- Span Status
-- Span Duration
-- Upstream Service
-- Downstream Service
-- Error発生箇所
+- `PaymentService/Charge` のStatusとDuration
+- Upstream / DownstreamのどのSpanでErrorが発生しているか
 - Trace ID
 
-特定リクエストのみの障害なのか、
-`paymentservice` 全体の障害なのかを切り分けます。
+`checkoutservice` 側だけがErrorで `paymentservice` 側が正常な場合は、
+サービス間の通信経路を疑います。
 
 ---
 
 ## 6. Logsを確認
 
-Traceに関連するLogsをLokiで確認します。
+DatadogのLog Explorerで `kube_namespace:microservices-demo` と対象Podに絞って確認します。
 
-主な確認項目:
-
-- gRPC Error
-- Timeout
+- gRPC Error / Timeout
 - Redis Connection Error
-- Lock Acquisition Failure
-- Idempotency Error
+- Lock Acquisition Failure / Idempotency Error
 - Application Exception
 
-Trace IDが取得できる場合は、
-同一Trace IDのLogsを優先して確認します。
-
-基本的な調査フロー:
-
-```text
-SLO Alert
-   ↓
-Metrics
-   ↓
-Trace
-   ↓
-Logs
-```
+Trace IDが分かる場合は、同じTrace IDのLogsを優先して確認します。
 
 ---
 
@@ -301,18 +173,18 @@ Platform担当へエスカレーションします。
 
 # 復旧確認
 
-Mitigation実施後、Grafana SLO DashboardでSLIの回復を確認します。
+Mitigation実施後、Datadogの`paymentservice availability SLO`でSLIの回復を確認します。
 
 確認項目:
 
 - gRPC Error Ratioが正常値へ戻った
 - Availabilityが回復した
-- p95 Latencyが正常化した
+- Latency SLOが正常化した
 - Ready Replicasが100%
 - Pod Restartが継続していない
 - redis-paymentがReady
 - Error Budgetの急速な消費が停止した
-- Sloth Burn Rate Alertが解消した
+- Burn Rate Alertが解消した
 
 Workloadが正常に見えるだけではIncidentをCloseしません。
 
@@ -330,7 +202,7 @@ Workloadが正常に見えるだけではIncidentをCloseしません。
 - redis-paymentが回復しない
 - 複数Serviceで同時にSLO違反が発生している
 - Istio / EKS / NetworkなどPlatform側の障害が疑われる
-- GrafanaのMetrics / Traces / Logsだけでは原因を特定できない
+- DatadogのMetrics / Traces / Logsだけでは原因を特定できない
 
 ---
 
@@ -360,16 +232,9 @@ PagerDuty
     ↓
 Runbook
     ↓
-Grafana SLO Dashboard
+Datadog SLO
     ↓
-┌─────────────────────┐
-│ SLO Overview        │
-│ Investigation       │
-│ Workload Health     │
-│ Dependency Health   │
-└─────────────────────┘
-    ↓
-Metrics
+Metrics / Workload Health / Dependency Health
     ↓
 Trace
     ↓
@@ -379,6 +244,6 @@ Root Cause
     ↓
 GitOps / Rollback / Escalation
     ↓
-GrafanaでSLI回復確認
+DatadogでSLI回復確認
     ↓
 Incident Close

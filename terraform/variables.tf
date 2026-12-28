@@ -3297,3 +3297,21 @@ variable "kubernetes_group_name" {
   type        = string
   default     = "github-actions-pr-validation"
 }
+
+variable "datadog_api_key" {
+  description = "Datadog API key used by the Agent and the OpenTelemetry Collector"
+  type        = string
+  sensitive   = true
+}
+
+variable "datadog_app_key" {
+  description = "Datadog application key used by Argo Rollouts to query metrics"
+  type        = string
+  sensitive   = true
+}
+
+variable "app_namespace" {
+  description = "Namespace of the Online Boutique application"
+  type        = string
+  default     = "microservices-demo"
+}

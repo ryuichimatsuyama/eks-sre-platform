@@ -10,7 +10,8 @@ spec:
 
   source:
     repoURL: https://github.com/ryuichimatsuyama/microservices-demo.git
-    targetRevision: main
+    # Collectorの送信先がDatadogなのはdatadogブランチのみ
+    targetRevision: datadog
     path: helm-chart
 
     helm:

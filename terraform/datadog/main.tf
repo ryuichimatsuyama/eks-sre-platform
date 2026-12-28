@@ -1,0 +1,144 @@
+module "service_observability" {
+  source = "../modules/datadog"
+
+  for_each = var.services
+
+  service_name = each.key
+  slo_name     = "${each.key} HTTP availability SLO"
+  alert_name   = "${title(each.key)} Availability"
+  objective    = each.value.availability_target
+  timeframe    = each.value.timeframe
+
+  query1 = format(
+    "count:%s{service:%s , ! %s}.as_count()",
+    each.value.metric_name, each.key, each.value.error_filter
+  )
+  query2 = format(
+    "count:%s{service:%s , %s}.as_count()",
+    each.value.metric_name, each.key, each.value.error_filter
+  )
+
+  fast_burn_threshold    = each.value.burn_rate_threshold
+  slow_burn_threshold    = var.slow_burn_threshold
+  page_notification      = var.page_notification
+  ticket_notification    = var.ticket_notification
+  create_deployment_gate = true
+}
+
+################################################################################
+# Istio sidecarのMetricsによるSLO (旧Slothと同じSLI)
+################################################################################
+
+locals {
+  mesh_scope = {
+    for name, s in var.mesh_services : name => join(",", [
+      "reporter:${s.reporter}",
+      "destination_workload:${name}",
+      "request_protocol:${s.protocol}",
+      "kube_namespace:${var.app_namespace}",
+    ])
+  }
+
+  mesh_availability_slos = {
+    for name, s in var.mesh_services : "${name}-availability" => {
+      service            = name
+      kind               = "Availability"
+      objective          = s.availability_objective
+      query1             = "sum:istio.mesh.request.count{${local.mesh_scope[name]},grpc_response_status:0}.as_count()"
+      query2             = "sum:istio.mesh.request.count{${local.mesh_scope[name]},!grpc_response_status:0}.as_count()"
+      bad_events_formula = "query2"
+      runbook_url        = s.availability_runbook_url
+    } if s.availability_enabled
+  }
+
+  mesh_latency_slos = {
+    for name, s in var.mesh_services : "${name}-latency" => {
+      service   = name
+      kind      = "Latency"
+      objective = s.latency_objective
+      # Bucketは累積値なので、upper_boundがしきい値のものがgoodイベントの総数になる
+      query1             = "sum:istio.mesh.request.duration.milliseconds.bucket{${local.mesh_scope[name]},upper_bound:${s.latency_threshold_ms}}.as_count()"
+      query2             = "sum:istio.mesh.request.duration.milliseconds.count{${local.mesh_scope[name]}}.as_count()"
+      bad_events_formula = "query2 - query1"
+      runbook_url        = ""
+    }
+  }
+}
+
+module "mesh_observability" {
+  source = "../modules/datadog"
+
+  for_each = merge(local.mesh_availability_slos, local.mesh_latency_slos)
+
+  service_name = each.value.service
+  slo_name     = "${each.value.service} ${lower(each.value.kind)} SLO"
+  alert_name   = "${title(each.value.service)} ${each.value.kind}"
+  objective    = each.value.objective
+  timeframe    = var.mesh_timeframe
+
+  query1             = each.value.query1
+  query2             = each.value.query2
+  bad_events_formula = each.value.bad_events_formula
+
+  fast_burn_threshold = var.fast_burn_threshold
+  slow_burn_threshold = var.slow_burn_threshold
+  page_notification   = var.page_notification
+  ticket_notification = var.ticket_notification
+  runbook_url         = each.value.runbook_url
+}
+
+################################################################################
+# 外形監視 (argocd/datadog/datadog-agent.yaml のhttp_check)
+################################################################################
+
+resource "datadog_service_level_objective" "external" {
+  name = "online-boutique external availability SLO"
+  type = "time_slice"
+
+  sli_specification {
+    time_slice {
+      query {
+        formula {
+          formula_expression = "query1"
+        }
+        query {
+          metric_query {
+            name  = "query1"
+            query = "min:network.http.can_connect{instance:${var.external_check_name}}"
+          }
+        }
+      }
+      comparator             = ">="
+      threshold              = 1
+      query_interval_seconds = 60
+    }
+  }
+
+  thresholds {
+    timeframe = var.mesh_timeframe
+    target    = var.external_objective
+  }
+}
+
+# データ欠損でも通知する。AgentやClusterごと止まった場合も、ここで検知できる
+resource "datadog_monitor" "external_down" {
+  name = "Online Boutique - External Endpoint Down"
+  type = "metric alert"
+
+  query = "max(last_5m):max:network.http.can_connect{instance:${var.external_check_name}} < 1"
+
+  monitor_thresholds {
+    critical = 1
+  }
+
+  notify_no_data    = true
+  no_data_timeframe = 10
+
+  message = <<-EOT
+    The public endpoint has been unreachable for 5 minutes, or the check stopped reporting for 10 minutes.
+
+    No data means the Datadog Agent or the whole cluster may be down.
+
+    ${var.page_notification}
+  EOT
+}

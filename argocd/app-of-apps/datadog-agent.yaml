@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: datadog-agent
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/ryuichimatsuyama/eks-sre-platform.git
+    # terraform/main.tf の app_of_apps と同じrevisionにそろえる
+    targetRevision: datadog
+    path: argocd/datadog
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: datadog
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # DatadogAgent CRDはdatadog-operatorが入れるため、揃うまで再試行する
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - SkipDryRunOnMissingResource=true

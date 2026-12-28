@@ -180,8 +180,8 @@ resource "argocd_application" "app_of_apps" {
     project = "default"
 
     source {
-      repo_url        = "https://github.com/ryuichimatsuyama/istio.git"
-      target_revision = "HEAD"
+      repo_url        = "https://github.com/ryuichimatsuyama/eks-sre-platform.git"
+      target_revision = "datadog"
       path            = "./argocd/app-of-apps"
     }
 
@@ -201,7 +201,9 @@ resource "argocd_application" "app_of_apps" {
   depends_on = [
     helm_release.argocd,
     module.eks,
-    kubernetes_namespace_v1.monitoring
+    kubernetes_namespace_v1.monitoring,
+    kubernetes_secret_v1.datadog,
+    kubernetes_secret_v1.argo_rollouts_datadog
   ]
 }
 
@@ -249,6 +251,64 @@ resource "kubernetes_namespace_v1" "monitoring" {
   metadata {
     name = var.monitoring_namespace
   }
+}
+
+resource "kubernetes_namespace_v1" "datadog" {
+  metadata {
+    name = "datadog"
+  }
+}
+
+resource "kubernetes_namespace_v1" "app" {
+  metadata {
+    name = var.app_namespace
+  }
+
+  # Istioのlabelなどは、Argo CDがHelm chartから付与する
+  lifecycle {
+    ignore_changes = [metadata[0].labels, metadata[0].annotations]
+  }
+}
+
+# Datadog Agentと、アプリ側のOpenTelemetry Collectorの両方が参照する
+resource "kubernetes_secret_v1" "datadog" {
+  for_each = toset([
+    kubernetes_namespace_v1.datadog.metadata[0].name,
+    kubernetes_namespace_v1.app.metadata[0].name,
+  ])
+
+  metadata {
+    name      = "datadog-secret"
+    namespace = each.value
+  }
+
+  data = {
+    "api-key" = var.datadog_api_key
+  }
+
+  type = "Opaque"
+}
+
+resource "kubernetes_namespace_v1" "argo_rollouts" {
+  metadata {
+    name = "argo-rollouts"
+  }
+}
+
+# Canary分析(AnalysisTemplate)がDatadogへ問い合わせるための認証情報
+resource "kubernetes_secret_v1" "argo_rollouts_datadog" {
+  metadata {
+    name      = "datadog"
+    namespace = kubernetes_namespace_v1.argo_rollouts.metadata[0].name
+  }
+
+  data = {
+    "address" = "https://api.ap1.datadoghq.com"
+    "api-key" = var.datadog_api_key
+    "app-key" = var.datadog_app_key
+  }
+
+  type = "Opaque"
 }
 
 resource "random_bytes" "tunnel_secret" {

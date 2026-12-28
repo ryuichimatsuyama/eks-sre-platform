@@ -26,6 +26,8 @@ spec:
         targetRevision: '{{.head_sha}}'
         path: helm-chart/
         helm:
+          valueFiles:
+            - environments/values-pr.yaml
           parameters:
             - name: images.tag
               value: "{{.head_sha}}"

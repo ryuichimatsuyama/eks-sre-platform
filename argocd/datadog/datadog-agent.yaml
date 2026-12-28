@@ -1,0 +1,59 @@
+apiVersion: datadoghq.com/v2alpha1
+kind: DatadogAgent
+metadata:
+  name: datadog
+  namespace: datadog
+
+spec:
+  global:
+    clusterName: online-boutique
+    site: ap1.datadoghq.com
+
+    # Secretはterraform/main.tfで作成する
+    credentials:
+      apiSecret:
+        secretName: datadog-secret
+        keyName: api-key
+
+  features:
+    logCollection:
+      enabled: true
+      containerCollectAll: true
+
+  override:
+    nodeAgent:
+      # EKS Auto ModeのNode(Bottlerocket)でのSELinux拒否を避ける
+      hostPID: true
+
+      env:
+        # 下のistio.yamlと二重に収集しないよう、組み込みの自動設定を止める
+        - name: DD_IGNORE_AUTOCONF
+          value: "istio"
+        # debug exporterが全テレメトリをstdoutへ出すため、ログ収集から外す
+        - name: DD_CONTAINER_EXCLUDE_LOGS
+          value: "name:^otel-gateway$"
+
+      # 各PodのIstio sidecarからSLO用のRequest Metricsを収集する
+      extraConfd:
+        configDataMap:
+          istio.yaml: |-
+            ad_identifiers:
+              - proxyv2
+            init_config:
+            instances:
+              - use_openmetrics: true
+                istio_mesh_endpoint: http://%%host%%:15020/stats/prometheus
+                tag_by_endpoint: false
+
+    clusterAgent:
+      # 旧blackbox-exporterの代わり。公開URLを外部経路(Cloudflare)経由で監視する
+      extraConfd:
+        configDataMap:
+          http_check.yaml: |-
+            cluster_check: true
+            init_config:
+            instances:
+              - name: online-boutique-external
+                url: https://shop.ryuichi-sre.com/
+                timeout: 5
+                min_collection_interval: 30
