@@ -9,13 +9,16 @@ spec:
   project: default
 
   source:
-    repoURL: https://istio-release.storage.googleapis.com/charts
+    repoURL: https://blob.istio.io/istio-release/charts
     chart: istiod
     targetRevision: 1.30.3
     helm:
       releaseName: istiod-1-30
       values: |
         revision: 1-30
+        global:
+          # 既定のregistry.istio.io/releaseは2026-12-16に廃止された
+          hub: docker.io/istio
 
   destination:
     server: https://kubernetes.default.svc
@@ -25,3 +28,12 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    # CRDやnamespaceがistio-baseより先に必要になっても、揃うまで再試行する
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
