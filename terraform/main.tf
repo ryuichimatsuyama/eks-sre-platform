@@ -214,7 +214,8 @@ resource "argocd_application" "app_of_apps" {
     module.vpc, # 片付けが終わる前に、NAT Gatewayを消さない
     kubernetes_namespace_v1.monitoring,
     kubernetes_secret_v1.datadog,
-    kubernetes_secret_v1.argo_rollouts_datadog
+    kubernetes_secret_v1.argo_rollouts_datadog,
+    kubernetes_secret_v1.cloudflared # 先に消すと、Argo CDがnamespaceを作り直してdestroyが止まる
   ]
 }
 
