@@ -5,6 +5,9 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "1"
+  # アプリの削除時に、DatadogAgentも消す。残るとfinalizerによりnamespaceが消えず、destroyが止まる
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
 

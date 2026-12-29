@@ -168,6 +168,16 @@ resource "helm_release" "argocd" {
 }
 
 resource "argocd_application" "app_of_apps" {
+  # destroy時に、Argo CDが作ったリソースの片付けが終わるまで待つ
+  cascade = true
+  wait    = true
+
+  timeouts {
+    create = "10m"
+    update = "10m"
+    delete = "15m"
+  }
+
   metadata {
     name      = "app-of-apps"
     namespace = "argocd"
@@ -201,6 +211,7 @@ resource "argocd_application" "app_of_apps" {
   depends_on = [
     helm_release.argocd,
     module.eks,
+    module.vpc, # 片付けが終わる前に、NAT Gatewayを消さない
     kubernetes_namespace_v1.monitoring,
     kubernetes_secret_v1.datadog,
     kubernetes_secret_v1.argo_rollouts_datadog

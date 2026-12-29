@@ -5,6 +5,9 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "1"
+  # アプリの削除時に、frontend-externalのLoad Balancerも消す。残るとVPCを削除できず、課金も続く
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
 
