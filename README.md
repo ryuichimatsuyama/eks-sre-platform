@@ -138,5 +138,5 @@ flowchart TB
 
 1. `terraform/`の適用前に、環境変数`TF_VAR_datadog_api_key`と`TF_VAR_datadog_app_key`へDatadogのAPI KeyとApplication Keyを設定する。Agent、Collector、Canary分析用のSecretが作成される
 2. DatadogでPagerDuty Integrationを一度だけInstallする。通知先`@pagerduty-online-boutique`とキーは`terraform/`が登録する。手動で登録した同名のServiceがある場合は、適用前に削除する
-3. `DD_API_KEY`と`DD_APP_KEY`を設定し、`terraform/datadog/`を適用する
-4. Slow Burnも通知する場合は、`ticket_notification`にSlackなどの宛先を設定する
+3. `DD_API_KEY`、`DD_APP_KEY`、`TF_VAR_slack_webhook_url`を設定し、`terraform/datadog/`を適用する
+4. Fast BurnはPagerDuty、Slow BurnはSlackに届く。Slow Burnの宛先を変える場合は`ticket_notification`を設定する

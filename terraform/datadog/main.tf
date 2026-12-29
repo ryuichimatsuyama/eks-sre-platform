@@ -1,3 +1,22 @@
+################################################################################
+# 非緊急通知 (Slow Burn) の宛先
+################################################################################
+
+resource "datadog_webhook" "slack" {
+  name      = "online-boutique-slack"
+  url       = var.slack_webhook_url
+  encode_as = "json"
+
+  # $で始まる名前は、Datadogが送信時に置き換える
+  payload = jsonencode({
+    text = "*$EVENT_TITLE*\n$TEXT_ONLY_MSG\n$LINK"
+  })
+}
+
+locals {
+  ticket_notification = var.ticket_notification != "" ? var.ticket_notification : "@webhook-${datadog_webhook.slack.name}"
+}
+
 module "service_observability" {
   source = "../modules/datadog"
 
@@ -21,7 +40,7 @@ module "service_observability" {
   fast_burn_threshold    = each.value.burn_rate_threshold
   slow_burn_threshold    = var.slow_burn_threshold
   page_notification      = var.page_notification
-  ticket_notification    = var.ticket_notification
+  ticket_notification    = local.ticket_notification
   create_deployment_gate = true
 }
 
@@ -84,7 +103,7 @@ module "mesh_observability" {
   fast_burn_threshold = var.fast_burn_threshold
   slow_burn_threshold = var.slow_burn_threshold
   page_notification   = var.page_notification
-  ticket_notification = var.ticket_notification
+  ticket_notification = local.ticket_notification
   runbook_url         = each.value.runbook_url
 }
 

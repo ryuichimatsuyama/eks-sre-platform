@@ -82,8 +82,14 @@ variable "page_notification" {
   default     = "@pagerduty-online-boutique"
 }
 
+variable "slack_webhook_url" {
+  description = "Slow Burnの通知先のSlack Incoming Webhook URL。環境変数TF_VAR_slack_webhook_urlで渡す"
+  type        = string
+  sensitive   = true
+}
+
 variable "ticket_notification" {
-  description = "非緊急通知の宛先 (例: @slack-<account>-<channel>)。空なら通知しない"
+  description = "非緊急通知の宛先。空なら、slack_webhook_urlのチャンネルに届ける"
   type        = string
   default     = ""
 }
