@@ -1,0 +1,42 @@
+# 目的: 確認メールが遅れても、注文の成否と応答時間に影響しないことを検証する
+# 影響: 実行中の5分間は確認メールが遅れる。注文は通常どおり完了する見込み
+# 中止: kubectl delete -f chaos/emailservice-network-delay.yaml
+#
+# 期待する結果:
+#   - 注文が失敗せず、checkoutserviceの応答時間も変わらない
+#   - checkoutserviceのログで「result cached」より1秒以上遅れて「confirmation email sent」が出る
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: checkoutservice-to-emailservice-delay
+  namespace: chaos-mesh
+
+spec:
+  action: delay
+
+  # Chaosを仕掛ける側
+  mode: all
+  selector:
+    namespaces:
+      - microservices-demo
+    labelSelectors:
+      app: checkoutservice
+
+  # checkoutservice → emailservice の通信だけ
+  direction: to
+
+  target:
+    mode: all
+    selector:
+      namespaces:
+        - microservices-demo
+      labelSelectors:
+        app: emailservice
+
+  # 注文の1回の試行 (200ms) を超える遅延
+  delay:
+    latency: "1s"
+    correlation: "100"
+    jitter: "0ms"
+
+  duration: "300s"

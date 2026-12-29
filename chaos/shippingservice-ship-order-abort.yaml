@@ -1,0 +1,47 @@
+# 目的: 決済後に配送の手配が失敗しても、復旧後の押し直しで同じ注文が続きから完了し、
+#       二重決済にならないことを検証する
+# 影響: 適用中は全員の注文が「決済済み、配送未手配」で失敗する。Fast Burn Alertも発火しうる
+# 注意: Chaos Meshと違い自動では終わらない。必ず中止のコマンドで消す
+# 中止: kubectl delete -f chaos/shippingservice-ship-order-abort.yaml
+#
+# 手順:
+#   1. 商品をカートに入れ、カート画面を開いておく
+#   2. このファイルを適用し、注文ボタンを押す → 500エラー
+#   3. 中止のコマンドで消し、ブラウザの「戻る」でカート画面に戻って押し直す(再読み込みしない)
+# 期待する結果:
+#   - 注文が完了し、商品が残っている
+#   - checkoutserviceのログに「resuming order_id」が出る
+#   - paymentserviceのログで、同じidempotency_keyの「Payment processed」が1件だけ
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: shippingservice-ship-order-abort
+  namespace: microservices-demo
+
+spec:
+  exportTo:
+    - "."
+
+  hosts:
+    - shippingservice.microservices-demo.svc.cluster.local
+
+  http:
+    # 決済後に呼ばれるShipOrderだけを失敗させる。
+    # 決済前のGetQuoteまで止めると、決済に進まず検証にならない
+    - name: ship-order-abort
+      match:
+        - uri:
+            exact: /hipstershop.ShippingService/ShipOrder
+      fault:
+        abort:
+          grpcStatus: UNAVAILABLE
+          percentage:
+            value: 100
+      route:
+        - destination:
+            host: shippingservice.microservices-demo.svc.cluster.local
+
+    - name: default
+      route:
+        - destination:
+            host: shippingservice.microservices-demo.svc.cluster.local
