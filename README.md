@@ -121,7 +121,7 @@ flowchart TB
 | **Renovate** | Artifact Promotion | 新しいRelease Imageを検出し、各Microserviceを同一Release Tagへ更新するPromotion PRを作成 |
 | **Argo CD** | GitOps | GitをSource of TruthとしてKubernetes Desired Stateを継続的にReconcileし、Configuration Driftを検出・修正 |
 | **ApplicationSet** | PR Environments | Application PR / Renovate PRごとにPR Environmentを生成し、各PRのrevisionをデプロイ |
-| **Argo Rollouts** | Progressive Delivery | Canaryを`20% → 50% → 100%`で段階的にRelease。DatadogのMetricsをAnalysisRunで評価し、基準未達時にRolloutをAbort |
+| **Argo Rollouts** | Progressive Delivery | Canaryを`20% → 50% → 100%`で段階的にRelease。DatadogのMetricsをAnalysisRunで評価し、基準未達時にRolloutをAbort。待機中も失敗を監視し、2件で元のVersionに戻す |
 | **Istio** | Service Mesh | カナリアリリースのトラフィック分割 / メトリクス収集 |
 | **Datadog Agent** | Metrics / Logs | Istio sidecarのRequest MetricsとContainer Logsを収集。公開URLをHTTP Checkで監視 |
 | **Datadog SLO / Monitor** | SLO | Terraform(`terraform/datadog`)でAvailability `99.9%` / Latency `99% < 500ms`のSLOとMulti-window Burn Rate Alertを定義 |
