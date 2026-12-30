@@ -48,10 +48,6 @@ variable "slow_burn_threshold" {
   type = number
 }
 
-variable "page_notification" {
-  type = string
-}
-
 variable "ticket_notification" {
   type = string
 }

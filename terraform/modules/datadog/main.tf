@@ -38,7 +38,7 @@ locals {
   bad_events_query = replace(replace(var.bad_events_formula, "query1", var.query1), "query2", var.query2)
 }
 
-# 短時間で大量に消費している。通知はfast_burn_pageが行う
+# 短時間で大量に消費している。通知はfast_burn_pageと、呼び出し元の複合モニターが行う
 resource "datadog_monitor" "fast_burn" {
   name = "Online Boutique - ${var.alert_name} Fast Burn Rate"
   type = "slo alert"
@@ -59,7 +59,7 @@ resource "datadog_monitor" "fast_burn" {
   message = <<-EOT
     ${var.alert_name} SLO is burning error budget too quickly.
 
-    This monitor does not notify. "${var.alert_name} Fast Burn" pages when enough requests have failed too.
+    This monitor does not notify. "${var.alert_name} Fast Burn" notifies when enough requests have failed too.
   EOT
 }
 
@@ -79,11 +79,12 @@ resource "datadog_monitor" "bad_events" {
   message = <<-EOT
     At least ${var.min_bad_events} requests missed the ${var.slo_name} in 10 minutes.
 
-    This monitor does not notify. "${var.alert_name} Fast Burn" pages when the burn rate is high too.
+    This monitor does not notify. "${var.alert_name} Fast Burn" notifies when the burn rate is high too.
   EOT
 }
 
-# 消費が速く、失敗の件数も多い: 即時対応(PagerDuty)
+# 消費が速く、失敗の件数も多い。原因のサービスを絞り込むための通知。
+# お客様への影響は、呼び出し元の複合モニターが1件にまとめてPagerDutyに送る
 resource "datadog_monitor" "fast_burn_page" {
   name = "Online Boutique - ${var.alert_name} Fast Burn"
   type = "composite"
@@ -96,7 +97,7 @@ resource "datadog_monitor" "fast_burn_page" {
     Service: ${var.service_name}
     SLO: ${var.slo_name}
     ${local.runbook_line}
-    ${var.page_notification}
+    ${var.ticket_notification}
   EOT
 }
 

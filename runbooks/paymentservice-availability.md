@@ -15,8 +15,8 @@ Error Budget Burn Rate Alert が発生した際の調査・復旧手順です。
 - Service: `paymentservice`
 - SLO: `availability`
 - Protocol: gRPC
-- Page通知: PagerDuty (Fast Burn)。`Fast Burn Rate`(エラー率)と`Failed Requests`(直近10分の失敗が4件以上)の両方がAlertのときに届く
-- Ticket通知: Terraform変数`ticket_notification`の宛先 (Slow Burn)
+- Page通知: PagerDutyには、お客様への影響をまとめた`Online Boutique - Customer Impact`が届く
+- Ticket通知: Terraform変数`ticket_notification`の宛先 (Fast Burn、Slow Burn)。Fast Burnは、`Fast Burn Rate`(エラー率)と`Failed Requests`(直近10分の失敗が4件以上)の両方がAlertのときに届く
 
 ---
 
@@ -41,7 +41,9 @@ redis-payment
 
 ## 1. SLOを確認
 
-PagerDuty IncidentからRunbookを開き、
+PagerDutyの`Customer Impact`からRunbookを開き、
+Slackに届いたFast Burnで、対象が`paymentservice`であることを確かめます。
+
 Datadogの Service Level Objectives で `paymentservice availability SLO` を確認します。
 
 最初に以下を確認します。

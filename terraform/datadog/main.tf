@@ -40,7 +40,6 @@ module "service_observability" {
   fast_burn_threshold    = each.value.burn_rate_threshold
   slow_burn_threshold    = var.slow_burn_threshold
   min_bad_events         = var.min_bad_events
-  page_notification      = var.page_notification
   ticket_notification    = local.ticket_notification
   create_deployment_gate = true
 }
@@ -104,9 +103,36 @@ module "mesh_observability" {
   fast_burn_threshold = var.fast_burn_threshold
   slow_burn_threshold = var.slow_burn_threshold
   min_bad_events      = var.min_bad_events
-  page_notification   = var.page_notification
   ticket_notification = local.ticket_notification
   runbook_url         = each.value.runbook_url
+}
+
+################################################################################
+# お客様への影響: 即時対応(PagerDuty)
+################################################################################
+
+# 決済や配送などの障害は、注文の失敗か遅れとして現れる。サービスごとに緊急通知すると
+# 同じ原因で何件も届くため、お客様に近い2つのサービスだけを見て、1件にまとめる
+resource "datadog_monitor" "customer_impact" {
+  name = "Online Boutique - Customer Impact"
+  type = "composite"
+
+  query = join(" || ", [
+    module.service_observability["frontend"].fast_burn_condition,
+    module.mesh_observability["frontend-latency"].fast_burn_condition,
+    module.mesh_observability["checkoutservice-availability"].fast_burn_condition,
+    module.mesh_observability["checkoutservice-latency"].fast_burn_condition,
+  ])
+
+  message = <<-EOT
+    Customers are seeing failed or slow requests on the storefront or at checkout.
+
+    Slack has a "Fast Burn" alert for each affected service. The service deepest in the call chain is usually the cause.
+
+    Runbook (paymentservice): ${var.mesh_services["paymentservice"].availability_runbook_url}
+
+    ${var.page_notification}
+  EOT
 }
 
 ################################################################################
