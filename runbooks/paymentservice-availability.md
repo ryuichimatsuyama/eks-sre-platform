@@ -15,7 +15,7 @@ Error Budget Burn Rate Alert が発生した際の調査・復旧手順です。
 - Service: `paymentservice`
 - SLO: `availability`
 - Protocol: gRPC
-- Page通知: PagerDuty (Fast Burn)
+- Page通知: PagerDuty (Fast Burn)。`Fast Burn Rate`(エラー率)と`Failed Requests`(直近10分の失敗が4件以上)の両方がAlertのときに届く
 - Ticket通知: Terraform変数`ticket_notification`の宛先 (Slow Burn)
 
 ---

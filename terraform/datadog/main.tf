@@ -39,6 +39,7 @@ module "service_observability" {
 
   fast_burn_threshold    = each.value.burn_rate_threshold
   slow_burn_threshold    = var.slow_burn_threshold
+  min_bad_events         = var.min_bad_events
   page_notification      = var.page_notification
   ticket_notification    = local.ticket_notification
   create_deployment_gate = true
@@ -102,6 +103,7 @@ module "mesh_observability" {
 
   fast_burn_threshold = var.fast_burn_threshold
   slow_burn_threshold = var.slow_burn_threshold
+  min_bad_events      = var.min_bad_events
   page_notification   = var.page_notification
   ticket_notification = local.ticket_notification
   runbook_url         = each.value.runbook_url

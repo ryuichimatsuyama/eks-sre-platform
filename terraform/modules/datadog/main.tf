@@ -33,11 +33,14 @@ resource "datadog_service_level_objective" "availability" {
 
 locals {
   runbook_line = var.runbook_url == "" ? "" : "\nRunbook: ${var.runbook_url}\n"
+
+  # bad_events_formulaの名前を、実際のクエリに置き換える
+  bad_events_query = replace(replace(var.bad_events_formula, "query1", var.query1), "query2", var.query2)
 }
 
-# 短時間で大量に消費: 即時対応(PagerDuty)
+# 短時間で大量に消費している。通知はfast_burn_pageが行う
 resource "datadog_monitor" "fast_burn" {
-  name = "Online Boutique - ${var.alert_name} Fast Burn"
+  name = "Online Boutique - ${var.alert_name} Fast Burn Rate"
   type = "slo alert"
 
   query = format(
@@ -52,6 +55,40 @@ resource "datadog_monitor" "fast_burn" {
   }
 
   require_full_window = false
+
+  message = <<-EOT
+    ${var.alert_name} SLO is burning error budget too quickly.
+
+    This monitor does not notify. "${var.alert_name} Fast Burn" pages when enough requests have failed too.
+  EOT
+}
+
+# リクエストが少ないと、1件の失敗でもエラー率は高くなる。失敗の件数も条件にする
+resource "datadog_monitor" "bad_events" {
+  name = "Online Boutique - ${var.alert_name} Failed Requests"
+  type = "query alert"
+
+  query = "sum(last_10m):${local.bad_events_query} >= ${var.min_bad_events}"
+
+  monitor_thresholds {
+    critical = var.min_bad_events
+  }
+
+  require_full_window = false
+
+  message = <<-EOT
+    At least ${var.min_bad_events} requests missed the ${var.slo_name} in 10 minutes.
+
+    This monitor does not notify. "${var.alert_name} Fast Burn" pages when the burn rate is high too.
+  EOT
+}
+
+# 消費が速く、失敗の件数も多い: 即時対応(PagerDuty)
+resource "datadog_monitor" "fast_burn_page" {
+  name = "Online Boutique - ${var.alert_name} Fast Burn"
+  type = "composite"
+
+  query = "${datadog_monitor.fast_burn.id} && ${datadog_monitor.bad_events.id}"
 
   message = <<-EOT
     ${var.alert_name} SLO is burning error budget too quickly.

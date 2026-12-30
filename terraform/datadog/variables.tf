@@ -59,6 +59,13 @@ variable "fast_burn_threshold" {
   default = 16.8
 }
 
+# 1人の注文の失敗は、frontendの送り直しを含めて最大3件になる。それだけでは緊急通知しない
+variable "min_bad_events" {
+  description = "緊急通知に必要な、直近10分の失敗の件数"
+  type        = number
+  default     = 4
+}
+
 # 7日間のSLOで、6時間に予算の20%を消費する速度
 variable "slow_burn_threshold" {
   type    = number

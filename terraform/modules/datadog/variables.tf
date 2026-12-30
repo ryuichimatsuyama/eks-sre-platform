@@ -39,6 +39,11 @@ variable "fast_burn_threshold" {
   type = number
 }
 
+variable "min_bad_events" {
+  description = "緊急通知に必要な、直近10分の失敗の件数"
+  type        = number
+}
+
 variable "slow_burn_threshold" {
   type = number
 }
