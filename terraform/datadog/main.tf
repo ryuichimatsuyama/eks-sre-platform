@@ -136,6 +136,32 @@ resource "datadog_monitor" "customer_impact" {
 }
 
 ################################################################################
+# 完了も返金もできない注文: 営業時間内に対応(チケット扱い)
+################################################################################
+
+# 決済済みの注文は自動で完了か返金に進む。10分たっても進まないと、checkoutserviceが
+# 再試行のたびにこのエラーを出す。1件だけの場合は、エラー率のアラートでは気づけない
+resource "datadog_monitor" "stuck_orders" {
+  name = "Online Boutique - Stuck Orders"
+  type = "log alert"
+
+  query = "logs(\"kube_namespace:${var.app_namespace} \\\"order is stuck\\\"\").index(\"*\").rollup(\"count\").last(\"5m\") > 0"
+
+  monitor_thresholds {
+    critical = 0
+  }
+
+  message = <<-EOT
+    An order has been neither completed nor refunded for 10 minutes. The customer may have been charged.
+
+    Search the logs for "order is stuck" and "[recovery]". The warnings after it show which service is failing.
+    Recovery retries every minute and finishes the order once that service is back. It does not refund until shippingservice confirms that the order was not shipped.
+
+    ${local.ticket_notification}
+  EOT
+}
+
+################################################################################
 # 外形監視 (argocd/datadog/datadog-agent.yaml のhttp_check)
 ################################################################################
 
