@@ -215,6 +215,7 @@ resource "argocd_application" "app_of_apps" {
     kubernetes_namespace_v1.monitoring,
     kubernetes_secret_v1.datadog,
     kubernetes_secret_v1.argo_rollouts_datadog,
+    kubernetes_secret_v1.falco_slack,
     kubernetes_secret_v1.orders_redis,
     kubernetes_secret_v1.cloudflared # 先に消すと、Argo CDがnamespaceを作り直してdestroyが止まる
   ]
@@ -332,6 +333,26 @@ resource "kubernetes_secret_v1" "argo_rollouts_datadog" {
     "address" = "https://api.ap1.datadoghq.com"
     "api-key" = var.datadog_api_key
     "app-key" = var.datadog_app_key
+  }
+
+  type = "Opaque"
+}
+
+resource "kubernetes_namespace_v1" "falco" {
+  metadata {
+    name = "falco"
+  }
+}
+
+# Falcoの検知をSlackに送るFalcosidekickが、環境変数として読む
+resource "kubernetes_secret_v1" "falco_slack" {
+  metadata {
+    name      = "falco-slack"
+    namespace = kubernetes_namespace_v1.falco.metadata[0].name
+  }
+
+  data = {
+    "SLACK_WEBHOOKURL" = var.slack_webhook_url
   }
 
   type = "Opaque"
