@@ -1,0 +1,47 @@
+{
+  extends: ['config:recommended', 'schedule:earlyMondays'],
+  timezone: 'Asia/Tokyo',
+
+  // 本番が使うのはdatadogブランチ。この設定ファイルは、既定ブランチ(master)のものが読まれる
+  baseBranchPatterns: ['datadog'],
+
+  // マージするとArgo CDがすぐ本番に反映する。必ず人が確認する
+  automerge: false,
+  // 公開直後の版は避ける
+  minimumReleaseAge: '7 days',
+  prConcurrentLimit: 5,
+  labels: ['renovate'],
+
+  argocd: {
+    managerFilePatterns: ['/^argocd/app-of-apps/.+\\.yaml$/'],
+  },
+  kubernetes: {
+    managerFilePatterns: ['/^argocd/.+\\.yaml$/'],
+  },
+
+  packageRules: [
+    {
+      // 自分のリポジトリは、版ではなくブランチを指定している
+      matchPackageNames: ['/ryuichimatsuyama\\//'],
+      enabled: false,
+    },
+    {
+      // baseとistiodは同じ版にそろえる
+      matchPackageNames: ['base', 'istiod'],
+      groupName: 'istio',
+      // 同じ1.30系の修正を、1.31以降の更新に隠さない
+      separateMinorPatch: true,
+    },
+    {
+      // 1.30から1.31のような更新は、2つの版を並べて切り替える。一覧には出し、承認したときだけPRを作る
+      matchPackageNames: ['base', 'istiod'],
+      matchUpdateTypes: ['minor', 'major'],
+      dependencyDashboardApproval: true,
+    },
+    {
+      // terraform applyが必要な更新は、Argo CDの更新と分ける
+      matchManagers: ['terraform'],
+      addLabels: ['terraform'],
+    },
+  ],
+}
