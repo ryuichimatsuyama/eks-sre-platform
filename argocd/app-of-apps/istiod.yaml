@@ -19,6 +19,20 @@ spec:
         global:
           # 既定のregistry.istio.io/releaseは2026-12-16に廃止された
           hub: docker.io/istio
+          # ノードを2台に収めるため、サイドカーの要求を既定 (100m, 128Mi) から減らす
+          proxy:
+            resources:
+              requests:
+                cpu: 30m
+                memory: 96Mi
+        # 既定 (500m, 2Gi) はこの規模には大きすぎる
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+        # 要求を減らすと使用率が高く見えて台数が増えるため、1台に固定する
+        autoscaleEnabled: false
+        replicaCount: 1
 
   destination:
     server: https://kubernetes.default.svc
