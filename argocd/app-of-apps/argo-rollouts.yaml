@@ -9,7 +9,7 @@ spec:
   source:
     repoURL: https://argoproj.github.io/argo-helm
     chart: argo-rollouts
-    targetRevision: 2.41.1
+    targetRevision: 2.44.2
     helm:
       values: |
         controller:
@@ -21,6 +21,9 @@ spec:
               cpu: 250m
               memory: 256Mi
         dashboard:
+          # ログインなしでカナリアを操作できるため、ほかのPodからは開けないようにする。
+          # 見るときは kubectl port-forward -n argo-rollouts deploy/argo-rollouts-dashboard 3100
+          address: 127.0.0.1
           resources:
             requests:
               cpu: 20m
