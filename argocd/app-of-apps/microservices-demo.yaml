@@ -23,6 +23,8 @@ spec:
       valuesObject:
         cartDatabase:
           existingSecret: orders-redis
+          inClusterRedis:
+            create: false
         checkoutRedis:
           existingSecret: orders-redis
         paymentRedis:
