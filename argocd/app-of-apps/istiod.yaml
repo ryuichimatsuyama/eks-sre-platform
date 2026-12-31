@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: https://blob.istio.io/istio-release/charts
     chart: istiod
-    targetRevision: 1.30.3
+    targetRevision: 1.30.10
     helm:
       releaseName: istiod-1-30
       values: |
