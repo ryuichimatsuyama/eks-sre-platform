@@ -23,13 +23,13 @@ spec:
           proxy:
             resources:
               requests:
-                cpu: 30m
-                memory: 96Mi
+                cpu: 20m
+                memory: 64Mi
         # 既定 (500m, 2Gi) はこの規模には大きすぎる
         resources:
           requests:
-            cpu: 100m
-            memory: 512Mi
+            cpu: 50m
+            memory: 256Mi
         # 要求を減らすと使用率が高く見えて台数が増えるため、1台に固定する
         autoscaleEnabled: false
         replicaCount: 1

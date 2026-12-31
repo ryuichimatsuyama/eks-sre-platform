@@ -16,9 +16,23 @@ spec:
         # 障害テスト用なので、既定の3台ではなく1台にする
         controllerManager:
           replicaCount: 1
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
 
         dashboard:
           create: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+
+        dnsServer:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 70Mi
 
         chaosDaemon:
           runtime: containerd

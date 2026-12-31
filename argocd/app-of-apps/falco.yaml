@@ -14,6 +14,12 @@ spec:
     helm:
       releaseName: falco
       valuesObject:
+        # 実測は約25m、60Mi。既定の要求 (100m, 512Mi) はノードごとにかかる
+        resources:
+          requests:
+            cpu: 30m
+            memory: 192Mi
+
         # 検知をSlackに送る
         falcosidekick:
           enabled: true

@@ -25,6 +25,14 @@ spec:
       # EKS Auto ModeのNode(Bottlerocket)でのSELinux拒否を避ける
       hostPID: true
 
+      # 宣言しないと、ノードの空きが実際より多く見えて詰め込まれる (実測は約350Mi)
+      containers:
+        agent:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+
       env:
         # 下のistio.yamlと二重に収集しないよう、組み込みの自動設定を止める
         - name: DD_IGNORE_AUTOCONF
