@@ -1,4 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: cloudflare
 resources:
+  - deployment.yaml
   - pod-disruption-budget.yaml
+# 名前に内容のハッシュが付くので、設定を変えるとPodも入れ替わる
+configMapGenerator:
+  - name: cloudflared-config
+    files:
+      - config.yaml

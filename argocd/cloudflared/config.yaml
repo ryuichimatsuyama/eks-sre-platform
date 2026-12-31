@@ -1,0 +1,13 @@
+# トンネルの名前
+tunnel: eks-online-boutique
+credentials-file: /etc/cloudflared/creds/credentials.json
+warp-routing:
+  enabled: false
+# /metrics と /ready を出すポート
+metrics: 0.0.0.0:2000
+no-autoupdate: true
+ingress:
+  - hostname: shop.ryuichi-sre.com
+    service: http://frontend.microservices-demo.svc.cluster.local:80
+  # 上に当てはまらないアクセスには404を返す
+  - service: http_status:404
