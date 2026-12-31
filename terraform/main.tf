@@ -23,6 +23,14 @@ module "eks" {
   ]
 }
 
+# 管理者権限は、付けてからクラスタに行き渡るまで少しかかる。待たずに作り始めると、
+# namespaceなどの作成が「forbidden」で失敗する
+resource "time_sleep" "eks_access" {
+  create_duration = "30s"
+
+  depends_on = [module.eks]
+}
+
 ################################################################################
 # Supporting Resources
 ################################################################################
@@ -164,7 +172,7 @@ resource "helm_release" "argocd" {
     })
   ]
 
-  depends_on = [module.eks]
+  depends_on = [time_sleep.eks_access]
 }
 
 resource "argocd_application" "app_of_apps" {
@@ -278,12 +286,16 @@ resource "kubernetes_namespace_v1" "monitoring" {
   metadata {
     name = var.monitoring_namespace
   }
+
+  depends_on = [time_sleep.eks_access]
 }
 
 resource "kubernetes_namespace_v1" "datadog" {
   metadata {
     name = "datadog"
   }
+
+  depends_on = [time_sleep.eks_access]
 }
 
 resource "kubernetes_namespace_v1" "app" {
@@ -295,6 +307,8 @@ resource "kubernetes_namespace_v1" "app" {
   lifecycle {
     ignore_changes = [metadata[0].labels, metadata[0].annotations]
   }
+
+  depends_on = [time_sleep.eks_access]
 }
 
 # Datadog Agentと、アプリ側のOpenTelemetry Collectorの両方が参照する
@@ -320,6 +334,8 @@ resource "kubernetes_namespace_v1" "argo_rollouts" {
   metadata {
     name = "argo-rollouts"
   }
+
+  depends_on = [time_sleep.eks_access]
 }
 
 # Canary分析(AnalysisTemplate)がDatadogへ問い合わせるための認証情報
@@ -342,6 +358,8 @@ resource "kubernetes_namespace_v1" "falco" {
   metadata {
     name = "falco"
   }
+
+  depends_on = [time_sleep.eks_access]
 }
 
 # Falcoの検知をSlackに送るFalcosidekickが、環境変数として読む
@@ -406,6 +424,8 @@ resource "kubernetes_namespace_v1" "cloudflare" {
   metadata {
     name = var.cloudflared_namespace
   }
+
+  depends_on = [time_sleep.eks_access]
 }
 
 resource "kubernetes_secret_v1" "cloudflared" {
