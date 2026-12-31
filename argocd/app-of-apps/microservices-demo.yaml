@@ -21,6 +21,9 @@ spec:
       releaseName: microservices-demo
       # 注文と決済の記録とカートを、クラスタ内のRedisではなくElastiCacheに置く (terraform/elasticache.tf)
       valuesObject:
+        frontend:
+          # サイトへはCloudflare経由で届くため、使われないLoad Balancerを作らない
+          externalService: false
         topologySpread:
           enabled: true
         cartDatabase:
