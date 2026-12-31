@@ -50,7 +50,7 @@ spec:
             - pod-template-hash
       containers:
         - name: cloudflare-tunnel
-          image: cloudflare/cloudflared:2024.8.3
+          image: cloudflare/cloudflared:2026.12.2
           args:
             - tunnel
             - --config
