@@ -26,9 +26,12 @@ spec:
       expireAfter: 336h
       terminationGracePeriod: 24h
       requirements:
+        # Spotは約6割安い。取れないときは、自動でon-demandになる。
+        # 前提: アカウントに AWSServiceRoleForEC2Spot があること
+        # (aws iam create-service-linked-role --aws-service-name spot.amazonaws.com)
         - key: karpenter.sh/capacity-type
           operator: In
-          values: ["on-demand"]
+          values: ["spot", "on-demand"]
         - key: eks.amazonaws.com/instance-category
           operator: In
           values: ["m"]
