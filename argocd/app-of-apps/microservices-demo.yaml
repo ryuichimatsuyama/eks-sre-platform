@@ -19,8 +19,10 @@ spec:
 
     helm:
       releaseName: microservices-demo
-      # 注文と決済の記録を、クラスタ内のRedisではなくElastiCacheに置く (terraform/elasticache.tf)
+      # 注文と決済の記録とカートを、クラスタ内のRedisではなくElastiCacheに置く (terraform/elasticache.tf)
       valuesObject:
+        cartDatabase:
+          existingSecret: orders-redis
         checkoutRedis:
           existingSecret: orders-redis
         paymentRedis:
