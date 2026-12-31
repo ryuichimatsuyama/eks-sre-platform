@@ -13,6 +13,59 @@ spec:
 
     helm:
       releaseName: falco
+      valuesObject:
+        # 検知をSlackに送る
+        falcosidekick:
+          enabled: true
+          replicaCount: 1
+          config:
+            # terraform/main.tf が作る。キーは SLACK_WEBHOOKURL
+            existingSecret: falco-slack
+            slack:
+              minimumpriority: notice
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+
+        customRules:
+          # Kubernetes APIを使うのが役割の部品を除外する。残すと通知の大半を占め、本物が埋もれる。
+          # 侵入されたときに見逃さないよう、namespace・イメージ・実行ファイルがそろう場合に限る
+          known-api-clients.yaml: |-
+            - macro: user_known_contact_k8s_api_server_activities
+              condition: >
+                (k8s.ns.name = "argocd"
+                 and container.image.repository = "quay.io/argoproj/argocd"
+                 and proc.exepath = "/usr/local/bin/argocd")
+                or (k8s.ns.name = "argocd"
+                 and container.image.repository = "ghcr.io/dexidp/dex"
+                 and proc.exepath = "/shared/argocd-dex")
+                or (k8s.ns.name = "argo-rollouts"
+                 and container.image.repository = "quay.io/argoproj/argo-rollouts"
+                 and proc.exepath = "/bin/rollouts-controller")
+                or (k8s.ns.name = "argo-rollouts"
+                 and container.image.repository = "quay.io/argoproj/kubectl-argo-rollouts"
+                 and proc.exepath = "/bin/kubectl-argo-rollouts")
+                or (k8s.ns.name = "chaos-mesh"
+                 and container.image.repository in (ghcr.io/chaos-mesh/chaos-mesh, ghcr.io/chaos-mesh/chaos-daemon,
+                   ghcr.io/chaos-mesh/chaos-dashboard, ghcr.io/chaos-mesh/chaos-coredns)
+                 and proc.exepath in (/usr/local/bin/chaos-controller-manager, /usr/local/bin/chaos-daemon,
+                   /usr/local/bin/chaos-dashboard, /coredns))
+                or (k8s.ns.name = "datadog"
+                 and container.image.repository in (registry.datadoghq.com/agent, registry.datadoghq.com/cluster-agent)
+                 and proc.exepath startswith "/opt/datadog-agent/")
+                or (k8s.ns.name = "datadog"
+                 and container.image.repository = "registry.datadoghq.com/operator")
+                or (k8s.ns.name = "istio-system"
+                 and container.image.repository = "docker.io/istio/pilot"
+                 and proc.exepath = "/usr/local/bin/pilot-discovery")
+                or (k8s.ns.name = "microservices-demo"
+                 and container.image.repository = "docker.io/otel/opentelemetry-collector-contrib"
+                 and proc.exepath = "/otelcol-contrib")
+              override:
+                condition: replace
 
   destination:
     server: https://kubernetes.default.svc

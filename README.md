@@ -127,6 +127,7 @@ flowchart TB
 | **Datadog SLO / Monitor** | SLO | Terraform(`terraform/datadog`)でAvailability `99.9%` / Latency `99% < 500ms`のSLOとMulti-window Burn Rate Alertを定義 |
 | **OpenTelemetry Collector** | Telemetry | Application TelemetryをDatadogへ転送 |
 | **PagerDuty** | Incident Management | お客様への影響(`Customer Impact`)と外形監視のアラートをインシデント化し、オンコール担当者へ通知 |
+| **Falco** | Runtime Security | Container内の不審な動作(Shellの起動、機密Fileの読み取りなど)を検知し、FalcosidekickでSlackへ通知 |
 | **Trivy** | Security | CIでContainer Imageの脆弱性Scanを実行 |
 | **Cloudflare Tunnel** | External Access | EKS内の`cloudflared`からCloudflareへOutbound Tunnelを確立し、Applicationを公開 |
 | **Cloudflare WAF / Rate Limiting** | Edge Security | External RequestをEdgeで検査し、不正Requestや過剰Requestを制御 |
