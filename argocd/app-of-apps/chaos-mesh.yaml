@@ -13,6 +13,10 @@ spec:
     helm:
       releaseName: chaos-mesh
       values: |
+        # v2.8.9から既定がcr.chaos-mesh.devになった。中身は同じなので、取得元を増やさない
+        images:
+          registry: ghcr.io
+
         # 障害テスト用なので、既定の3台ではなく1台にする
         controllerManager:
           replicaCount: 1
