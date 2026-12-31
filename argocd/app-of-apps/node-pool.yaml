@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: node-pool
+  namespace: argocd
+  annotations:
+    # ほかのPodがノードを求める前に作る
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/ryuichimatsuyama/eks-sre-platform.git
+    # terraform/main.tf の app_of_apps と同じrevisionにそろえる
+    targetRevision: datadog
+    path: argocd/node-pool
+
+  destination:
+    server: https://kubernetes.default.svc
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
