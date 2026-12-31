@@ -7,30 +7,35 @@ metadata:
 spec:
   project: default
 
-  source:
-    repoURL: https://cloudflare.github.io/helm-charts
-    chart: cloudflare-tunnel
-    targetRevision: 0.3.2
+  sources:
+    - repoURL: https://cloudflare.github.io/helm-charts
+      chart: cloudflare-tunnel
+      targetRevision: 0.3.2
 
-    helm:
-      values: |
-        replicaCount: 2
+      helm:
+        values: |
+          replicaCount: 2
 
-        cloudflare:
-          tunnelName: eks-online-boutique
+          cloudflare:
+            tunnelName: eks-online-boutique
 
-          secretName: cloudflared-token
+            secretName: cloudflared-token
 
-          ingress:
-            - hostname: shop.ryuichi-sre.com
-              service: http://frontend.microservices-demo.svc.cluster.local:80
+            ingress:
+              - hostname: shop.ryuichi-sre.com
+                service: http://frontend.microservices-demo.svc.cluster.local:80
 
-        resources:
-          requests:
-            cpu: 50m
-            memory: 64Mi
-          limits:
-            memory: 128Mi
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+
+    # チャートにないPodDisruptionBudgetを足す
+    - repoURL: https://github.com/ryuichimatsuyama/eks-sre-platform.git
+      targetRevision: datadog
+      path: argocd/cloudflared
 
   destination:
     server: https://kubernetes.default.svc

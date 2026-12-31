@@ -1,0 +1,15 @@
+# cloudflaredはサイトの唯一の入口。ノードの入れ替えで2台が同時に退避され、
+# サイトが約40秒止まったことがあるため、1台ずつしか退避させない
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cloudflared
+  namespace: cloudflare
+spec:
+  maxUnavailable: 1
+  # 起動できないPodが、ノードの削除を止めないようにする
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: cloudflared
+      app.kubernetes.io/name: cloudflare-tunnel
