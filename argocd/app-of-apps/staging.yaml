@@ -12,7 +12,8 @@ spec:
           repo: microservices-demo
           labels:
             - release
-        requeueAfterSeconds: 60
+        # 認証なしのGitHub APIは1時間60回まで。60秒ごとだと、それだけで使い切る
+        requeueAfterSeconds: 180
 
   template:
     metadata:
