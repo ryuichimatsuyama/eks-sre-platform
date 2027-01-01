@@ -162,6 +162,42 @@ resource "datadog_monitor" "stuck_orders" {
 }
 
 ################################################################################
+# 接続制限による拒否: 営業時間内に対応(チケット扱い)
+################################################################################
+
+# サービス間の正規の通信は、すべてgRPCとして記録される。AuthorizationPolicyに拒否された
+# 通信は、gRPCで呼んでも request_protocol:http、応答コード200と記録されるため、403だけを
+# 数えると見落とす。frontendは公開サイトで、誰でも開けるので除く
+resource "datadog_monitor" "denied_connections" {
+  name = "Online Boutique - Denied Connections"
+  type = "metric alert"
+
+  query = join("", [
+    "sum(last_5m):sum:istio.mesh.request.count{",
+    "reporter:destination AND kube_namespace:${var.app_namespace} AND NOT destination_workload:frontend",
+    " AND (request_protocol:http OR grpc_response_status:7)",
+    "} by {source_workload,destination_workload}.as_count() > 0",
+  ])
+
+  monitor_thresholds {
+    critical = 0
+  }
+
+  require_full_window = false
+  # 呼び出し元のPodがなくなると記録も止まるため、1時間で自動的に閉じる
+  timeout_h = 1
+
+  message = <<-EOT
+    {{source_workload.name}} called {{destination_workload.name}}, and the call was denied or was not gRPC.
+
+    - If a service was recently changed to make this call, add it to the AuthorizationPolicy of {{destination_workload.name}} in the microservices-demo Helm chart.
+    - Otherwise, treat {{source_workload.name}} as possibly compromised. "unknown" means the caller is outside the mesh.
+
+    ${local.ticket_notification}
+  EOT
+}
+
+################################################################################
 # 外形監視 (argocd/datadog/datadog-agent.yaml のhttp_check)
 ################################################################################
 
