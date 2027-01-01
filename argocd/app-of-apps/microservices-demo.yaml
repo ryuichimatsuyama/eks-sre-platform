@@ -31,6 +31,9 @@ spec:
           externalService: false
         topologySpread:
           enabled: true
+        # 混んだときにPodを増やす (最大で計40台、ノードは約5台まで)
+        autoscaling:
+          enabled: true
         cartDatabase:
           existingSecret: orders-redis
           inClusterRedis:
@@ -43,6 +46,15 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: microservices-demo
+
+  # Podの数は自動増減 (HPA) が決める。replicasの値に戻さない
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]
+    - group: argoproj.io
+      kind: Rollout
+      jsonPointers: [/spec/replicas]
 
   syncPolicy:
     automated:
@@ -58,4 +70,5 @@ spec:
     
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true
 
