@@ -56,15 +56,15 @@ spec:
               cpu: 70m
         topologySpread:
           enabled: true
-        # 混んだときにPodを増やす。上限は毎秒500要求を目標に決めた (最大で計76台、ノードは約13台)
+        # 混んだときにPodを増やす。上限は毎秒1,000要求を目標に決めた (最大で計122台、ノードは約15台)
         autoscaling:
           enabled: true
           maxReplicas:
-            frontend: 20
+            frontend: 40
             currencyService: 6
             productCatalogService: 6
-            cartService: 10
-            recommendationService: 12
+            cartService: 24
+            recommendationService: 24
             checkoutService: 8
             paymentService: 6
             shippingService: 8
