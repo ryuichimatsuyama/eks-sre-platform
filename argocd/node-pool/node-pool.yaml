@@ -14,7 +14,9 @@ spec:
   weight: 10
   disruption:
     consolidationPolicy: WhenEmptyOrUnderutilized
-    consolidateAfter: 30s
+    # 余りかどうかは、実際の使用量ではなくCPUの要求で決まる。30秒だと、混雑でPodを
+    # 増やしている最中に、使用中のノードが片付けられた。その分、混雑の後に約5分長く残る
+    consolidateAfter: 5m
     budgets:
       - nodes: 10%
   template:
