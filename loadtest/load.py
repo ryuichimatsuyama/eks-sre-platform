@@ -10,10 +10,12 @@ import sys
 import threading
 import time
 import uuid
-from multiprocessing import Process, Queue
+from multiprocessing import get_context
 
 import requests
 
+# 読み取り専用のPodでも動くよう、一時ファイルを使わない方式で分ける
+MP = get_context("fork")
 BASE = os.environ.get("BASE", "http://frontend.microservices-demo:80")
 STAGES = [int(x) for x in os.environ.get("STAGES", "25,50,100,200,400").split(",")]
 SECONDS = int(os.environ.get("STAGE_SECONDS", "60"))
@@ -91,8 +93,8 @@ def percentile(values, p):
 
 
 def main():
-    out, start = Queue(), time.time() + 3
-    workers = [Process(target=worker, args=(start + i * 0.01, out), daemon=True) for i in range(WORKERS)]
+    out, start = MP.Queue(), time.time() + 3
+    workers = [MP.Process(target=worker, args=(start + i * 0.01, out), daemon=True) for i in range(WORKERS)]
     for w in workers:
         w.start()
     rows, stopped = [], False
