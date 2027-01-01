@@ -4,7 +4,7 @@
 # 中止: Ctrl+C。または kubectl delete pod loadtest -n loadtest
 set -u
 cd "$(dirname "$0")"
-MAX_NODES=${MAX_NODES:-6} # これを超えたら中止する
+MAX_NODES=${MAX_NODES:-5} # これを超えたら中止する。Datadogの無料プランで監視できる台数に合わせる
 k() { kubectl "$@"; }
 k config current-context | grep -q ':cluster/ex-terraform$' || { echo "対象のクラスタではない"; exit 1; }
 [ -z "$(k get networkchaos,podchaos -A -o name 2>/dev/null)" ] || { echo "障害試験の最中"; exit 1; }
