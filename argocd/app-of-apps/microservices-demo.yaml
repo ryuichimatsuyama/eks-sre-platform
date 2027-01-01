@@ -21,6 +21,11 @@ spec:
       releaseName: microservices-demo
       # 注文と決済の記録とカートを、クラスタ内のRedisではなくElastiCacheに置く (terraform/elasticache.tf)
       valuesObject:
+        # サービスごとに、接続してよい相手だけを許可し、ほかは拒否する
+        authorizationPolicies:
+          create: true
+          # cloudflaredはメッシュの外にあり、送り主を確かめられない
+          publicFrontend: true
         frontend:
           # サイトへはCloudflare経由で届くため、使われないLoad Balancerを作らない
           externalService: false
