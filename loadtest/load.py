@@ -2,7 +2,9 @@
 
 決めた数の要求を時間どおりに出す。返事が遅くても出す数を減らさないので、混雑を見逃さない。
 失敗か遅れが限度を超えたら、残りの段を行わずに止まる。
+複数のPodで動かすときは、PODSで等分し、START_ATにそろって始める。段ごとの結果はmerge.pyで合わせる。
 """
+import json
 import os
 import queue
 import random
@@ -18,6 +20,7 @@ import requests
 MP = get_context("fork")
 BASE = os.environ.get("BASE", "http://frontend.microservices-demo:80")
 STAGES = [int(x) for x in os.environ.get("STAGES", "25,50,100,200,400").split(",")]
+PODS = int(os.environ.get("PODS", "1"))
 SECONDS = int(os.environ.get("STAGE_SECONDS", "60"))
 WARMUP = min(15, SECONDS // 3)  # 増えている途中は集計しない
 MAX_FAIL, MAX_P95 = 0.05, 3.0
@@ -84,7 +87,7 @@ def worker(start, out):
         while at < end:
             time.sleep(max(0, at - time.time()))
             jobs.put(at)
-            at += WORKERS / rate
+            at += WORKERS * PODS / rate
     time.sleep(12)
 
 
@@ -93,7 +96,9 @@ def percentile(values, p):
 
 
 def main():
-    out, start = MP.Queue(), time.time() + 3
+    out, start = MP.Queue(), float(os.environ.get("START_AT") or time.time() + 3)
+    if start < time.time():
+        sys.exit("開始の時刻を過ぎている")
     workers = [MP.Process(target=worker, args=(start + i * 0.01, out), daemon=True) for i in range(WORKERS)]
     for w in workers:
         w.start()
@@ -130,6 +135,13 @@ def main():
             print(f"{time.strftime('%H:%M:%S', time.gmtime(begin + 32400))} 目標{rate:4d}/秒 返事{len(x) / span:6.1f}/秒 "
                   f"失敗{100 * sum(bad.values()) / len(x):5.2f}% 中央{percentile(late, .5):.3f} 95%{percentile(late, .95):.3f} "
                   f"99%{percentile(late, .99):.3f} 注文{sum(r[1] == 'order' for r in x)} 失敗の内訳{bad}", flush=True)
+        if x and PODS > 1:
+            # 0.01秒ごとの件数。Podをまたいで正しい95%値を出すため
+            hist = {}
+            for r in x:
+                hist[int(r[3] * 100)] = hist.get(int(r[3] * 100), 0) + 1
+            print("RESULT " + json.dumps({"stage": i, "rate": rate, "begin": begin, "span": span, "bad": bad, "hist": hist,
+                                          "orders": sum(r[1] == "order" for r in x)}), flush=True)
         if stopped:
             print(f"限度を超えたので中止 (失敗{MAX_FAIL:.0%}か、95%値{MAX_P95}秒)", flush=True)
             break
