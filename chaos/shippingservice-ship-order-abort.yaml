@@ -12,36 +12,40 @@
 #   - 注文が完了し、商品が残っている
 #   - checkoutserviceのログに「resuming order_id」が出る
 #   - paymentserviceのログで、同じidempotency_keyの「Payment processed」が1件だけ
-apiVersion: networking.istio.io/v1
-kind: VirtualService
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
 metadata:
   name: shippingservice-ship-order-abort
   namespace: microservices-demo
 
 spec:
-  exportTo:
-    - "."
+  # VirtualServiceのfaultは使えない。同じ宛先のVirtualServiceが2つあると、片方しか効かない。
+  # AuthorizationPolicyのDENYも使えない。すでにつながっている通信には、しばらく効かない
+  workloadSelector:
+    labels:
+      app: checkoutservice
 
-  hosts:
-    - shippingservice.microservices-demo.svc.cluster.local
-
-  http:
-    # 決済後に呼ばれるShipOrderだけを失敗させる。
-    # 決済前のGetQuoteまで止めると、決済に進まず検証にならない
-    - name: ship-order-abort
+  configPatches:
+    - applyTo: HTTP_ROUTE
       match:
-        - uri:
-            exact: /hipstershop.ShippingService/ShipOrder
-      fault:
-        abort:
-          grpcStatus: UNAVAILABLE
-          percentage:
-            value: 100
-      route:
-        - destination:
-            host: shippingservice.microservices-demo.svc.cluster.local
-
-    - name: default
-      route:
-        - destination:
-            host: shippingservice.microservices-demo.svc.cluster.local
+        context: SIDECAR_OUTBOUND
+        routeConfiguration:
+          vhost:
+            name: shippingservice.microservices-demo.svc.cluster.local:50051
+      patch:
+        operation: MERGE
+        value:
+          typed_per_filter_config:
+            envoy.filters.http.fault:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.fault.v3.HTTPFault
+              abort:
+                grpc_status: 14
+                percentage:
+                  numerator: 100
+                  denominator: HUNDRED
+              # 決済後に呼ばれるShipOrderだけを失敗させる。
+              # 決済前のGetQuoteまで止めると、決済に進まず検証にならない
+              headers:
+                - name: ":path"
+                  string_match:
+                    exact: /hipstershop.ShippingService/ShipOrder
