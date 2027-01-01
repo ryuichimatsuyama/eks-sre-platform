@@ -38,6 +38,8 @@ spec:
   volumes: [{name: load, configMap: {name: load}}]
 Y
 k wait pod/loadtest -n loadtest --for=condition=Ready --timeout=180s >/dev/null || { k describe pod loadtest -n loadtest | tail -5; exit 1; }
+# できたばかりのノードは、しばらくログを読めない。読めるまで待ち、結果を取りこぼさない
+for _ in $(seq 1 30); do k logs loadtest -n loadtest >/dev/null 2>&1 && break; sleep 2; done
 k logs -f loadtest -n loadtest &
 while [ "$(k get pod loadtest -n loadtest -o jsonpath='{.status.phase}')" = Running ]; do
   n=$(k get nodes --no-headers | wc -l)
