@@ -67,6 +67,9 @@ spec:
                 or (k8s.ns.name = "istio-system"
                  and container.image.repository = "docker.io/istio/pilot"
                  and proc.exepath = "/usr/local/bin/pilot-discovery")
+                or (k8s.ns.name = "kube-system"
+                 and container.image.repository = "registry.k8s.io/metrics-server/metrics-server"
+                 and proc.exepath = "/metrics-server")
                 or (k8s.ns.name = "microservices-demo"
                  and container.image.repository = "docker.io/otel/opentelemetry-collector-contrib"
                  and proc.exepath = "/otelcol-contrib")
