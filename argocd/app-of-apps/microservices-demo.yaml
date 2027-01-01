@@ -29,6 +29,27 @@ spec:
         frontend:
           # サイトへはCloudflare経由で届くため、使われないLoad Balancerを作らない
           externalService: false
+          # CPUの要求を、混雑時の使用量 (負荷試験の実測) の比に合わせる。小さすぎると、
+          # 増えたPodが混んだノードに入り、効果がない。普段はノード2台に収まる範囲にする
+          proxyCpu: 110m
+          resources:
+            requests:
+              cpu: 80m
+        currencyService:
+          proxyCpu: 40m
+          resources:
+            requests:
+              cpu: 50m
+        productCatalogService:
+          proxyCpu: 50m
+          resources:
+            requests:
+              cpu: 40m
+        recommendationService:
+          proxyCpu: 30m
+          resources:
+            requests:
+              cpu: 70m
         topologySpread:
           enabled: true
         # 混んだときにPodを増やす (最大で計40台、ノードは約5台まで)
