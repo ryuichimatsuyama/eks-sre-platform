@@ -35,16 +35,20 @@ spec:
           resources:
             requests:
               cpu: 80m
-        currencyService:
-          proxyCpu: 40m
-          resources:
-            requests:
-              cpu: 50m
-        productCatalogService:
+        # 毎秒500要求での実測。frontendが返事を覚えるようになり、通貨と商品は軽くなった
+        cartService:
           proxyCpu: 50m
           resources:
             requests:
-              cpu: 40m
+              cpu: 120m
+        currencyService:
+          resources:
+            requests:
+              cpu: 20m
+        productCatalogService:
+          resources:
+            requests:
+              cpu: 20m
         recommendationService:
           proxyCpu: 30m
           resources:
