@@ -225,6 +225,10 @@ resource "argocd_application" "app_of_apps" {
     kubernetes_secret_v1.argo_rollouts_datadog,
     kubernetes_secret_v1.falco_slack,
     kubernetes_secret_v1.orders_redis,
+    # 認証情報はPodの作成時に渡される。後から権限を付けても、動いているPodには届かない
+    aws_eks_pod_identity_association.orders_table,
+    aws_iam_role_policy.orders_table,
+    aws_vpc_endpoint.dynamodb,
     kubernetes_secret_v1.cloudflared # 先に消すと、Argo CDがnamespaceを作り直してdestroyが止まる
   ]
 }

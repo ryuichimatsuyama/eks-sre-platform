@@ -19,7 +19,7 @@ spec:
 
     helm:
       releaseName: microservices-demo
-      # 注文と決済の記録とカートを、クラスタ内のRedisではなくElastiCacheに置く (terraform/elasticache.tf)
+      # カートを、クラスタ内のRedisではなくElastiCacheに置く (terraform/elasticache.tf)
       valuesObject:
         # サービスごとに、接続してよい相手だけを許可し、ほかは拒否する
         authorizationPolicies:
@@ -72,6 +72,11 @@ spec:
           existingSecret: orders-redis
           inClusterRedis:
             create: false
+        # 注文・決済・配送の記録を置く表 (terraform/orders-dynamodb.tf)。
+        # 消すと、下のRedisに戻る。記録は引き継がれないため、未完了の注文がないときに行う
+        ordersDynamodb:
+          table: ex-terraform-orders
+          region: ap-northeast-1
         checkoutRedis:
           existingSecret: orders-redis
         paymentRedis:
