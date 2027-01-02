@@ -1,0 +1,33 @@
+# 目的: おすすめ商品のサービスが全台応答しなくなっても、商品・カート・注文のページが遅くならないことを検証する
+# 影響: おすすめ商品が表示されなくなる
+# 中止: kubectl delete -f chaos/recommendationservice-partition.yaml
+#
+# 手順:
+#   1. 適用し、商品とカートのページを開き続けて、かかる時間を測る
+#        kubectl apply -f chaos/recommendationservice-partition.yaml
+#   2. 中止のコマンドで消し、おすすめ商品がまた表示されることを確かめる
+# 期待する結果: どのページもエラーにならず、ほとんどが約0.3秒で表示される
+# 結果 (2027-01-03、毎秒4件): 商品とカートのページは、中央の値が普段0.06秒。待つ上限がないときは2.10秒、
+# 上限0.25秒にした後は0.31秒。どちらも失敗0件。上限は、frontendのrecommendationsTimeout
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: recommendationservice-partition
+  namespace: chaos-mesh
+spec:
+  action: partition
+  mode: all
+  selector:
+    namespaces:
+      - microservices-demo
+    labelSelectors:
+      app: recommendationservice
+  direction: both
+  target:
+    mode: all
+    selector:
+      namespaces:
+        - microservices-demo
+      labelSelectors:
+        app: frontend
+  duration: "90s"
