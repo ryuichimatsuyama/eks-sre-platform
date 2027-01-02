@@ -10,7 +10,18 @@ module "eks" {
   kubernetes_version     = var.kubernetes_version
   endpoint_public_access = var.endpoint_public_access
 
-  enable_cluster_creator_admin_permissions = var.enable_cluster_creator_admin_permissions
+  access_entries = {
+    for key, principal in local.cluster_admins : key => {
+      principal_arn = "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:${principal}"
+
+      policy_associations = {
+        admin = {
+          policy_arn   = "arn:${data.aws_partition.current.partition}:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          access_scope = { type = "cluster" }
+        }
+      }
+    }
+  }
 
   compute_config = var.compute_config
 

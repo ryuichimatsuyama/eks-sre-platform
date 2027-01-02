@@ -1,3 +1,7 @@
+data "aws_caller_identity" "current" {}
+
+data "aws_partition" "current" {}
+
 data "aws_availability_zones" "available" {
   # Exclude local zones
   filter {
@@ -7,7 +11,15 @@ data "aws_availability_zones" "available" {
 }
 
 locals {
-  name               = "ex-${basename(path.cwd)}"
+  # 実行する場所のフォルダー名から作ると、場所が変わったときに全部が作り直しになる
+  name = "ex-terraform"
+
+  # 誰が実行しても同じ結果になるように、管理者を「実行した人」ではなく名前で決める。
+  # cluster_creatorは、以前moduleが付けていた名前。変えると、管理者の権限が一度消える
+  cluster_admins = {
+    cluster_creator = "user/${var.local_admin_user_name}"
+    hcp_terraform   = "role/${var.hcp_terraform_role_name}"
+  }
 
   azs      = slice(data.aws_availability_zones.available.names, 0, 3)
 

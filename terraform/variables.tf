@@ -237,10 +237,16 @@ variable "access_entries" {
   default = {}
 }
 
-variable "enable_cluster_creator_admin_permissions" {
-  description = "Indicates whether or not to add the cluster creator (the identity used by Terraform) as an administrator via access entry"
-  type        = bool
-  default     = false
+variable "local_admin_user_name" {
+  description = "手元からkubectlを使うIAMユーザー。クラスタの管理者になる"
+  type        = string
+  default     = "devops"
+}
+
+variable "hcp_terraform_role_name" {
+  description = "HCP Terraformが使うIAMロール。terraform/bootstrapで作る。クラスタの管理者になる"
+  type        = string
+  default     = "hcp-terraform-eks-platform"
 }
 
 ################################################################################
