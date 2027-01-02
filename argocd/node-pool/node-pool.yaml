@@ -40,6 +40,11 @@ spec:
         - key: eks.amazonaws.com/instance-generation
           operator: Gt
           values: ["4"]
+        # 古いAMD。同じ処理に数倍のCPU時間がかかり、混雑すると1台だけ先に埋まって注文が遅れる。
+        # Spotの価格は同じ世代のほかの型と変わらない (2027-01-03の東京では、どのAZでも最安ではない)
+        - key: eks.amazonaws.com/instance-family
+          operator: NotIn
+          values: ["m5a", "m5ad"]
         - key: eks.amazonaws.com/instance-cpu
           operator: In
           values: ["2"]
