@@ -63,9 +63,9 @@ locals {
       service   = name
       kind      = "Availability"
       objective = s.availability_objective
-      # 3 (INVALID_ARGUMENT) は、カードの拒否など利用者側の入力の問題なので、失敗に数えない
+      # 3 (INVALID_ARGUMENT、カードの拒否など) と5 (NOT_FOUND、存在しない商品) は入力の誤りなので、失敗に数えない
       query1             = "sum:istio.mesh.request.count{${local.mesh_scope[name]},grpc_response_status:0}.as_count()"
-      query2             = "sum:istio.mesh.request.count{${local.mesh_scope[name]},!grpc_response_status:0,!grpc_response_status:3}.as_count()"
+      query2             = "sum:istio.mesh.request.count{${local.mesh_scope[name]},!grpc_response_status:0,!grpc_response_status:3,!grpc_response_status:5}.as_count()"
       bad_events_formula = "query2"
       runbook_url        = s.availability_runbook_url
     } if s.availability_enabled
