@@ -59,9 +59,6 @@ spec:
         # 混んだときにPodを増やす。上限は毎秒1,000要求を目標に決めた (最大で計122台、ノードは約15台)
         autoscaling:
           enabled: true
-          # 新しいPodが使えるまで1〜2分かかるので、混みきる前に増やす。120mでは、注文や決済のPodが
-          # 増えないまま、最初の2台のノードのCPUを使い切った
-          averageCpu: 60m
           maxReplicas:
             frontend: 40
             currencyService: 6
