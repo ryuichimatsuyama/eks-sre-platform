@@ -90,7 +90,7 @@ variable "page_notification" {
 }
 
 variable "slack_webhook_url" {
-  description = "Slow Burnの通知先のSlack Incoming Webhook URL。環境変数TF_VAR_slack_webhook_urlで渡す"
+  description = "Slow Burnの通知先のSlack Incoming Webhook URL。HCP Terraformのワークスペースの変数に、Sensitiveで登録する"
   type        = string
   sensitive   = true
 }
