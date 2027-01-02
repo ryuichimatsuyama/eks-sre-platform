@@ -1,0 +1,51 @@
+# 目的: サイト停止の監視 (External Endpoint Down) が、PagerDutyまで届くことを検証する
+# 影響: Datadog Agentの外形監視だけが403になる。お客様のアクセスは止まらない
+#       外形監視のSLOは、実験した時間だけ減る
+# 注意: Chaos Meshと違い自動では終わらない。必ず中止のコマンドで消す
+# 中止: kubectl delete -f chaos/external-check-rejected.yaml
+#
+# 手順:
+#   1. 適用して、6〜8分待つ
+#   2. 中止のコマンドで消す
+# 期待する結果:
+#   - PagerDutyに「External Endpoint Down」だけが届く
+#   - 消してから約1〜2分で、通知が自動で閉じる
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: external-check-rejected
+  namespace: microservices-demo
+
+spec:
+  workloadSelector:
+    labels:
+      app: frontend
+
+  configPatches:
+    - applyTo: HTTP_FILTER
+      match:
+        context: SIDECAR_INBOUND
+        listener:
+          filterChain:
+            filter:
+              name: envoy.filters.network.http_connection_manager
+              subFilter:
+                name: envoy.filters.http.router
+      patch:
+        operation: INSERT_BEFORE
+        value:
+          name: external-check-rejected
+          typed_config:
+            "@type": type.googleapis.com/envoy.extensions.filters.http.fault.v3.HTTPFault
+            abort:
+              http_status: 403
+              percentage:
+                numerator: 100
+                denominator: HUNDRED
+            headers:
+              - name: user-agent
+                string_match:
+                  prefix: "Datadog Agent"
+              - name: ":path"
+                string_match:
+                  exact: /
