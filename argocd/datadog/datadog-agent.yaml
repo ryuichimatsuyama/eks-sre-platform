@@ -19,6 +19,9 @@ spec:
     logCollection:
       enabled: true
       containerCollectAll: true
+    # 15秒ごとにAPIサーバーの約3万件の数値を読み、ノードのCPUを最大で約半コア使う。監視やSLOでは使っていない
+    controlPlaneMonitoring:
+      enabled: false
 
   override:
     nodeAgent:
