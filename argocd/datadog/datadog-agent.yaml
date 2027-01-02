@@ -54,6 +54,77 @@ spec:
                 istio_mesh_endpoint: http://%%host%%:15020/stats/prometheus
                 tag_by_endpoint: false
 
+      # 公開サイトで実際に購入できるかを試す。設定は下のclusterAgentのpurchase.yaml
+      extraChecksd:
+        configDataMap:
+          purchase.py: |-
+            import re
+            import time
+
+            import requests
+            from datadog_checks.base import AgentCheck
+
+            PRODUCT = "OLJCESPC7Z"
+            ORDER = {
+                "email": "synthetic@example.com", "street_address": "1 Test St", "zip_code": "10001",
+                "city": "New York", "state": "NY", "country": "United States",
+                "credit_card_number": "4111111111111111", "credit_card_expiration_month": "12",
+                "credit_card_cvv": "123",
+            }
+
+
+            class PurchaseCheck(AgentCheck):
+                def check(self, instance):
+                    url = instance["url"].rstrip("/")
+                    web = requests.Session()
+                    web.headers["User-Agent"] = "online-boutique-purchase-check"
+                    # サイト全体につながらないときは、外形監視 (http_check) が通知する。二重に通知しない
+                    try:
+                        web.get(url + "/", timeout=10).raise_for_status()
+                    except requests.RequestException as e:
+                        self.warning("the home page is unreachable, skipping: %s", e)
+                        return
+
+                    started = time.time()
+                    step, error = self.buy(web, url)
+                    self.gauge("online_boutique.purchase.can_complete", 0 if error else 1, tags=["step:" + step])
+                    if error:
+                        self.warning("purchase failed at %s: %s", step, error)
+                    else:
+                        self.gauge("online_boutique.purchase.duration", time.time() - started)
+
+                def buy(self, web, url):
+                    """最後に試した段階と、失敗の理由 (成功ならNone) を返す。"""
+                    step = "product"
+                    try:
+                        page = web.get(url + "/product/" + PRODUCT, timeout=10)
+                        page.raise_for_status()
+                        if PRODUCT not in page.text:
+                            return step, "the product is not on the page"
+
+                        step = "add_to_cart"
+                        page = web.post(url + "/cart", data={"product_id": PRODUCT, "quantity": 1}, timeout=10)
+                        page.raise_for_status()
+
+                        step = "cart"
+                        page = web.get(url + "/cart", timeout=10)
+                        page.raise_for_status()
+                        key = re.search(r'name="idempotency_key" value="([^"]+)"', page.text)
+                        if PRODUCT not in page.text or not key:
+                            return step, "the product or the order form is not on the page"
+
+                        step = "checkout"
+                        order = dict(ORDER, idempotency_key=key.group(1),
+                                     credit_card_expiration_year=time.gmtime().tm_year + 1)
+                        page = web.post(url + "/cart/checkout", data=order, timeout=20)
+                        page.raise_for_status()
+                        for text in ("Your order is complete!", "Confirmation #", "Tracking #", "Total Paid"):
+                            if text not in page.text:
+                                return step, "%r is not on the confirmation page" % text
+                    except requests.RequestException as e:
+                        return step, str(e)
+                    return "done", None
+
     clusterAgent:
       # 旧blackbox-exporterの代わり。公開URLを外部経路(Cloudflare)経由で監視する
       extraConfd:
@@ -66,3 +137,10 @@ spec:
                 url: https://shop.ryuichi-sre.com/
                 timeout: 5
                 min_collection_interval: 30
+          # 1分ごとに1件、実際に注文する (宛先はexample.com)。トップページが開けても、購入できるとは限らない
+          purchase.yaml: |-
+            cluster_check: true
+            init_config:
+            instances:
+              - url: https://shop.ryuichi-sre.com
+                min_collection_interval: 60

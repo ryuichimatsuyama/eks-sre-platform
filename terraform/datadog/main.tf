@@ -252,3 +252,46 @@ resource "datadog_monitor" "external_down" {
     ${var.page_notification}
   EOT
 }
+
+################################################################################
+# 公開サイトでの購入 (argocd/datadog/datadog-agent.yaml のpurchase_check): 即時対応(PagerDuty)
+################################################################################
+
+# エラー率だけでは、次の症状に気づけない。お客様と同じ経路で1分ごとに購入し、続けて失敗したら通知する
+# - Cloudflareなど、クラスタの外側の問題で、購入だけができない
+# - 正しい注文まで、入力の誤り (INVALID_ARGUMENT、SLOでは失敗に数えない) として断る
+# - 応答は成功でも、注文の完了画面になっていない
+resource "datadog_monitor" "purchase_failing" {
+  name = "Online Boutique - Purchase Failing"
+  type = "metric alert"
+
+  query = "max(last_5m):max:online_boutique.purchase.can_complete{*} < 1"
+
+  monitor_thresholds {
+    critical = 1
+  }
+
+  # トップページにつながらない間は記録されない。その緊急通知はexternal_downが行う
+  notify_no_data    = true
+  no_data_timeframe = 15
+
+  message = <<-EOT
+    {{#is_alert}}
+    No test purchase on the public site has succeeded for 5 minutes. Customers probably cannot buy anything, even if every pod is healthy.
+
+    Runbook: https://github.com/ryuichimatsuyama/eks-sre-platform/blob/datadog/runbooks/purchase-failing.md
+
+    ${var.page_notification}
+    {{/is_alert}}
+    {{#is_alert_recovery}}
+    Test purchases are succeeding again.
+
+    ${var.page_notification}
+    {{/is_alert_recovery}}
+    {{#is_no_data}}
+    The purchase check has not reported for 15 minutes. If the site is up, the check itself is broken: run "agent status" on the Datadog Agents and look for "purchase".
+
+    ${local.ticket_notification}
+    {{/is_no_data}}
+  EOT
+}

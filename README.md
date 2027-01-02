@@ -123,10 +123,10 @@ flowchart TB
 | **ApplicationSet** | PR Environments | Application PR / Renovate PRごとにPR Environmentを生成し、各PRのrevisionをデプロイ |
 | **Argo Rollouts** | Progressive Delivery | Canaryを`20% → 50% → 100%`で段階的にRelease。DatadogのMetricsをAnalysisRunで評価し、基準未達時にRolloutをAbort。待機中も失敗を監視し、2件で元のVersionに戻す |
 | **Istio** | Service Mesh | カナリアリリースのトラフィック分割 / メトリクス収集 |
-| **Datadog Agent** | Metrics / Logs | Istio sidecarのRequest MetricsとContainer Logsを収集。公開URLをHTTP Checkで監視 |
+| **Datadog Agent** | Metrics / Logs | Istio sidecarのRequest MetricsとContainer Logsを収集。公開URLをHTTP Checkで監視し、1分ごとに実際の購入も試す |
 | **Datadog SLO / Monitor** | SLO | Terraform(`terraform/datadog`)でAvailability `99.9%` / Latency `99% < 500ms`のSLOとMulti-window Burn Rate Alertを定義 |
 | **OpenTelemetry Collector** | Telemetry | Application TelemetryをDatadogへ転送 |
-| **PagerDuty** | Incident Management | お客様への影響(`Customer Impact`)と外形監視のアラートをインシデント化し、オンコール担当者へ通知 |
+| **PagerDuty** | Incident Management | お客様への影響(`Customer Impact`)、外形監視、公開サイトでの購入の失敗(`Purchase Failing`)をインシデント化し、オンコール担当者へ通知 |
 | **Falco** | Runtime Security | Container内の不審な動作(Shellの起動、機密Fileの読み取りなど)を検知し、FalcosidekickでSlackへ通知 |
 | **Trivy** | Security | CIでContainer Imageの脆弱性Scanを実行 |
 | **Cloudflare Tunnel** | External Access | EKS内の`cloudflared`からCloudflareへOutbound Tunnelを確立し、Applicationを公開 |
@@ -140,4 +140,4 @@ flowchart TB
 1. `terraform/`の適用前に、環境変数`TF_VAR_datadog_api_key`と`TF_VAR_datadog_app_key`へDatadogのAPI KeyとApplication Keyを設定する。Agent、Collector、Canary分析用のSecretが作成される
 2. DatadogでPagerDuty Integrationを一度だけInstallする。通知先`@pagerduty-online-boutique`とキーは`terraform/`が登録する。手動で登録した同名のServiceがある場合は、適用前に削除する
 3. `DD_API_KEY`、`DD_APP_KEY`、`TF_VAR_slack_webhook_url`を設定し、`terraform/datadog/`を適用する
-4. PagerDutyには、`frontend`か`checkoutservice`のFast Burnをまとめた`Customer Impact`と、外形監視のアラートが届く。サービスごとのFast BurnとSlow Burn、10分たっても完了も返金もできない注文(`Stuck Orders`)はSlackに届く。Fast Burnは、エラー率に加えて直近10分の失敗が4件(`min_bad_events`)以上のときだけ発火する。Slackの宛先を変える場合は`ticket_notification`を設定する
+4. PagerDutyには、`frontend`か`checkoutservice`のFast Burnをまとめた`Customer Impact`、外形監視のアラート、公開サイトでの購入が5分間成功しないときの`Purchase Failing`が届く。サービスごとのFast BurnとSlow Burn、10分たっても完了も返金もできない注文(`Stuck Orders`)はSlackに届く。Fast Burnは、エラー率に加えて直近10分の失敗が4件(`min_bad_events`)以上のときだけ発火する。Slackの宛先を変える場合は`ticket_notification`を設定する
