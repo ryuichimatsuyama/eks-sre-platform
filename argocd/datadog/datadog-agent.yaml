@@ -34,9 +34,10 @@ spec:
               memory: 384Mi
 
       env:
-        # 下のistio.yamlと二重に収集しないよう、組み込みの自動設定を止める
+        # istioは下のistio.yamlと二重に収集しないよう、組み込みの自動設定を止める。
+        # ほかは監視やSLOで使っておらず、ノードのCPUを使うだけなので止める (redisdbは接続できず失敗し続ける)
         - name: DD_IGNORE_AUTOCONF
-          value: "istio"
+          value: "istio argocd redisdb kube_scheduler kube_controller_manager"
         # debug exporterが全テレメトリをstdoutへ出すため、ログ収集から外す
         - name: DD_CONTAINER_EXCLUDE_LOGS
           value: "name:^otel-gateway$"
