@@ -162,6 +162,33 @@ resource "datadog_monitor" "stuck_orders" {
 }
 
 ################################################################################
+# 記録できなかった決済 (二重請求の疑い): 営業時間内に対応(チケット扱い)
+################################################################################
+
+# 決済したのに結果を残せないと、次の試行がもう一度決済する。注文は正常に完了するので、
+# エラー率や購入の監視では気づけない。1件でも通知する
+resource "datadog_monitor" "unrecorded_charge" {
+  name = "Online Boutique - Unrecorded Charge"
+  type = "log alert"
+
+  query = "logs(\"kube_namespace:${var.app_namespace} \\\"Charge is not recorded\\\"\").index(\"*\").rollup(\"count\").last(\"5m\") > 0"
+
+  monitor_thresholds {
+    critical = 0
+  }
+
+  message = <<-EOT
+    paymentservice charged a card but could not record the charge. The customer may have been charged twice for one order.
+
+    Search the logs for "Charge is not recorded". Each line has the idempotency key and the transaction ID of the extra charge.
+
+    Runbook: https://github.com/ryuichimatsuyama/eks-sre-platform/blob/datadog/runbooks/unrecorded-charge.md
+
+    ${local.ticket_notification}
+  EOT
+}
+
+################################################################################
 # 接続制限による拒否: 営業時間内に対応(チケット扱い)
 ################################################################################
 

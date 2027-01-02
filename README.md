@@ -140,4 +140,4 @@ flowchart TB
 1. `terraform/`の適用前に、環境変数`TF_VAR_datadog_api_key`と`TF_VAR_datadog_app_key`へDatadogのAPI KeyとApplication Keyを設定する。Agent、Collector、Canary分析用のSecretが作成される
 2. DatadogでPagerDuty Integrationを一度だけInstallする。通知先`@pagerduty-online-boutique`とキーは`terraform/`が登録する。手動で登録した同名のServiceがある場合は、適用前に削除する
 3. `DD_API_KEY`、`DD_APP_KEY`、`TF_VAR_slack_webhook_url`を設定し、`terraform/datadog/`を適用する
-4. PagerDutyには、`frontend`か`checkoutservice`のFast Burnをまとめた`Customer Impact`、外形監視のアラート、公開サイトでの購入が5回続けて失敗したときの`Purchase Failing`が届く。サービスごとのFast BurnとSlow Burn、10分たっても完了も返金もできない注文(`Stuck Orders`)はSlackに届く。Fast Burnは、エラー率に加えて直近10分の失敗が4件(`min_bad_events`)以上のときだけ発火する。Slackの宛先を変える場合は`ticket_notification`を設定する
+4. PagerDutyには、`frontend`か`checkoutservice`のFast Burnをまとめた`Customer Impact`、外形監視のアラート、公開サイトでの購入が5回続けて失敗したときの`Purchase Failing`が届く。サービスごとのFast BurnとSlow Burn、10分たっても完了も返金もできない注文(`Stuck Orders`)、記録できなかった決済(二重請求の疑い、`Unrecorded Charge`)はSlackに届く。Fast Burnは、エラー率に加えて直近10分の失敗が4件(`min_bad_events`)以上のときだけ発火する。Slackの宛先を変える場合は`ticket_notification`を設定する
