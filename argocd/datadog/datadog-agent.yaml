@@ -85,13 +85,12 @@ spec:
                         self.warning("the home page is unreachable, skipping: %s", e)
                         return
 
-                    started = time.time()
                     step, error = self.buy(web, url)
-                    self.gauge("online_boutique.purchase.can_complete", 0 if error else 1, tags=["step:" + step])
+                    message = "failed at %s: %s" % (step, error) if error else ""
+                    self.service_check("online_boutique.purchase", self.CRITICAL if error else self.OK,
+                                       tags=["instance:public-site"], message=message)
                     if error:
-                        self.warning("purchase failed at %s: %s", step, error)
-                    else:
-                        self.gauge("online_boutique.purchase.duration", time.time() - started)
+                        self.warning("purchase %s", message)
 
                 def buy(self, web, url):
                     """最後に試した段階と、失敗の理由 (成功ならNone) を返す。"""

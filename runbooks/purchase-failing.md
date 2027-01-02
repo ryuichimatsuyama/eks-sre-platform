@@ -1,6 +1,6 @@
 # 公開サイトで購入できない (Purchase Failing)
 
-Datadog Agentが1分ごとに公開サイトで1件購入し、5分間1度も成功しないと通知する。
+Datadog Agentが1分ごとに公開サイトで1件購入し、5回続けて失敗すると通知する。
 Podやノードが正常でも、お客様は購入できていない可能性が高い。
 
 ## 1. 自分で試す
@@ -12,9 +12,7 @@ Podやノードが正常でも、お客様は購入できていない可能性�
 
 ## 2. 失敗した段階を見る
 
-Datadogの Metrics Explorer で `online_boutique.purchase.can_complete` を `step` ごとに表示する。値が0の `step` が、失敗した段階。
-
-理由は、確認を実行しているAgentの警告に出る。
+通知の本文に `failed at <段階>: <理由>` と出る。最新の結果は、確認を実行しているAgentの警告で見る。
 
 ```bash
 for p in $(kubectl get pod -n datadog -o name | grep datadog-agent-); do
@@ -22,7 +20,7 @@ for p in $(kubectl get pod -n datadog -o name | grep datadog-agent-); do
 done
 ```
 
-| step | 見る場所 |
+| 段階 | 見る場所 |
 |---|---|
 | `product` | frontend、productcatalogservice |
 | `add_to_cart`、`cart` | cartservice、ElastiCache |
@@ -40,4 +38,4 @@ done
 
 ## 4. 復旧を確認する
 
-`online_boutique.purchase.can_complete` が1に戻り、通知が自動で閉じる。
+購入が1回成功すると、通知が自動で閉じる。

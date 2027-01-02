@@ -263,12 +263,15 @@ resource "datadog_monitor" "external_down" {
 # - 応答は成功でも、注文の完了画面になっていない
 resource "datadog_monitor" "purchase_failing" {
   name = "Online Boutique - Purchase Failing"
-  type = "metric alert"
+  type = "service check"
 
-  query = "max(last_5m):max:online_boutique.purchase.can_complete{*} < 1"
+  # 1分ごとの結果が5回続けて失敗したら通知し、1回成功したら閉じる
+  query = "\"online_boutique.purchase\".over(\"instance:public-site\").by(\"instance\").last(6).count_by_status()"
 
   monitor_thresholds {
-    critical = 1
+    critical = 5
+    warning  = 5
+    ok       = 1
   }
 
   # トップページにつながらない間は記録されない。その緊急通知はexternal_downが行う
@@ -277,7 +280,9 @@ resource "datadog_monitor" "purchase_failing" {
 
   message = <<-EOT
     {{#is_alert}}
-    No test purchase on the public site has succeeded for 5 minutes. Customers probably cannot buy anything, even if every pod is healthy.
+    Five test purchases in a row have failed on the public site. Customers probably cannot buy anything, even if every pod is healthy.
+
+    {{check_message}}
 
     Runbook: https://github.com/ryuichimatsuyama/eks-sre-platform/blob/datadog/runbooks/purchase-failing.md
 
