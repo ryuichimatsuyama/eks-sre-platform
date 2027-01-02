@@ -11,8 +11,8 @@ module "eks" {
   endpoint_public_access = var.endpoint_public_access
 
   access_entries = {
-    for key, principal in local.cluster_admins : key => {
-      principal_arn = "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:${principal}"
+    for key, arn in local.cluster_admins : key => {
+      principal_arn = arn
 
       policy_associations = {
         admin = {
@@ -22,6 +22,9 @@ module "eks" {
       }
     }
   }
+
+  # 指定しないと、暗号鍵の管理者も「実行した人」に変わる
+  kms_key_administrators = values(local.cluster_admins)
 
   compute_config = var.compute_config
 
