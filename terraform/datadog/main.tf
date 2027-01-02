@@ -136,6 +136,33 @@ resource "datadog_monitor" "customer_impact" {
 }
 
 ################################################################################
+# 監視の元データの欠け: 営業時間内に対応(チケット扱い)
+################################################################################
+
+# frontendの送る件数が届かないと、可用性の監視は失敗に気付けず、OKのまま黙る。
+# Istioが数えた件数と比べる。クラスタがない間は、分母がないので通知しない
+resource "datadog_monitor" "frontend_metrics_missing" {
+  name = "Online Boutique - Frontend Metrics Missing"
+  type = "query alert"
+
+  query = "sum(last_1h):default_zero(count:${var.services["frontend"].metric_name}{service:frontend}.as_count()) / sum:istio.mesh.request.count{${local.mesh_scope["frontend"]}}.as_count() < 0.5"
+
+  monitor_thresholds {
+    critical = 0.5
+  }
+
+  require_full_window = false
+
+  message = <<-EOT
+    Datadog receives less than half of the requests that frontend handles. The frontend availability alerts may miss an outage.
+
+    Check the metrics pipeline: frontend -> opentelemetrycollector -> Datadog.
+
+    ${local.ticket_notification}
+  EOT
+}
+
+################################################################################
 # 完了も返金もできない注文: 営業時間内に対応(チケット扱い)
 ################################################################################
 

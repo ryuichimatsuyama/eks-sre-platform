@@ -34,8 +34,9 @@ resource "datadog_service_level_objective" "availability" {
 locals {
   runbook_line = var.runbook_url == "" ? "" : "\nRunbook: ${var.runbook_url}\n"
 
-  # bad_events_formulaの名前を、実際のクエリに置き換える
-  bad_events_query = replace(replace(var.bad_events_formula, "query1", var.query1), "query2", var.query2)
+  # bad_events_formulaの名前を、実際のクエリに置き換える。失敗が1件もないとデータなしになり、これを含む
+  # 複合モニターは、ほかの条件を満たしても通知しないので、0件と数える
+  bad_events_query = replace(replace(var.bad_events_formula, "query1", "default_zero(${var.query1})"), "query2", "default_zero(${var.query2})")
 }
 
 # 短時間で大量に消費している。通知はfast_burn_pageと、呼び出し元の複合モニターが行う
