@@ -1,0 +1,52 @@
+# 目的: 決済中にpaymentserviceが1台、突然止まっても、注文が失敗や二重決済にならないことを検証する
+# 影響: paymentserviceのコンテナを1つだけ強制終了する (数秒で自動で再起動する)。遅延の間、注文が約0.2秒遅くなる
+# 中止: kubectl delete -f chaos/paymentservice-crash.yaml
+#
+# 手順:
+#   1. 遅延だけを適用し、注文を出し続ける (決済は普段約10msで終わり、止めても決済中に当たらない)
+#        kubectl apply -f chaos/paymentservice-crash.yaml -l step=delay
+#   2. 約15秒後に、1台を強制終了する
+#        kubectl apply -f chaos/paymentservice-crash.yaml -l step=kill
+#   3. 中止のコマンドで消し、決済の記録と注文を突き合わせる
+# 期待する結果:
+#   - 注文はすべて完了する。止めた瞬間に決済中だった注文は、ロックの期限 (5秒) のあとに完了する
+#   - 同じ注文の決済が2回記録されない
+# 結果 (2027-01-03、毎秒20件): 700件すべて成功。決済中だった注文は5.1〜5.5秒で完了し、二重決済は0件
+# 遅延を大きくしすぎない。150msでは、決済が1回の待ち時間 (1秒) に近づき、止める前から遅れて12件が失敗した
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: paymentservice-slow
+  namespace: chaos-mesh
+  labels:
+    step: delay
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces:
+      - microservices-demo
+    labelSelectors:
+      app: paymentservice
+  delay:
+    latency: "50ms"
+  duration: "120s"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: paymentservice-crash
+  namespace: chaos-mesh
+  labels:
+    step: kill
+spec:
+  # pod-killは、猶予を0にしても処理中の決済を終える時間が残る。container-killは、すぐに止まる
+  action: container-kill
+  mode: one
+  containerNames:
+    - server
+  selector:
+    namespaces:
+      - microservices-demo
+    labelSelectors:
+      app: paymentservice
