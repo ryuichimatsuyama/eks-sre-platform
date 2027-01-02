@@ -1,0 +1,51 @@
+# 目的: 公開サイトでの購入の監視 (Purchase Failing) が、PagerDutyまで届くことを検証する
+# 影響: Datadog Agentのテスト購入だけが、注文の段階で422になる。お客様の注文は止まらない
+# 注意: Chaos Meshと違い自動では終わらない。必ず中止のコマンドで消す
+# 中止: kubectl delete -f chaos/purchase-check-rejected.yaml
+#
+# 手順:
+#   1. 適用して、5〜7分待つ
+#   2. 中止のコマンドで消す
+# 期待する結果:
+#   - PagerDutyに「Purchase Failing」が届き、本文に「failed at checkout: 422」と出る
+#   - 「Customer Impact」は鳴らない (422は、サービスの失敗に数えないため)
+#   - 消してから約1分で、通知が自動で閉じる
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: purchase-check-rejected
+  namespace: microservices-demo
+
+spec:
+  workloadSelector:
+    labels:
+      app: frontend
+
+  configPatches:
+    - applyTo: HTTP_FILTER
+      match:
+        context: SIDECAR_INBOUND
+        listener:
+          filterChain:
+            filter:
+              name: envoy.filters.network.http_connection_manager
+              subFilter:
+                name: envoy.filters.http.router
+      patch:
+        operation: INSERT_BEFORE
+        value:
+          name: purchase-check-rejected
+          typed_config:
+            "@type": type.googleapis.com/envoy.extensions.filters.http.fault.v3.HTTPFault
+            abort:
+              http_status: 422
+              percentage:
+                numerator: 100
+                denominator: HUNDRED
+            headers:
+              - name: user-agent
+                string_match:
+                  exact: online-boutique-purchase-check
+              - name: ":path"
+                string_match:
+                  exact: /cart/checkout

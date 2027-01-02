@@ -73,9 +73,9 @@ variable "slow_burn_threshold" {
 }
 
 variable "external_check_name" {
-  description = "http_checkのinstance名"
+  description = "http_checkのinstanceタグの値。Agentが、設定のnameのハイフンをアンダースコアに変えて送る"
   type        = string
-  default     = "online-boutique-external"
+  default     = "online_boutique_external"
 }
 
 variable "external_objective" {

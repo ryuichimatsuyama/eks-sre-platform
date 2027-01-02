@@ -132,6 +132,7 @@ spec:
             cluster_check: true
             init_config:
             instances:
+              # タグはinstance:online_boutique_externalになる。変えるときはterraform/datadogのexternal_check_nameも直す
               - name: online-boutique-external
                 url: https://shop.ryuichi-sre.com/
                 timeout: 5
